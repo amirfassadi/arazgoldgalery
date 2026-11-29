@@ -35,5 +35,5 @@
 - [x] «نصب وابستگی‌ها از lockfile و اجرای build.» (`npm ci --ignore-scripts --no-audit --no-fund`، سپس `npm run build` با integration flag حذف‌شده.)
 - [x] «typecheck و lint در صورت وجود.» (`npm run typecheck` موفق؛ script lint در package.json تعریف نشده است.)
 - [x] «آزمون اتصال واقعی فقط در صورت دسترسی به محیط بک‌اند.» (محیط واقعی در دسترس نبود؛ آزمون واقعی اجرا/ادعا نشد. آزمون مرورگر با route-intercept و پاسخ mock موفق شد.)
-- [ ] «خروجی را روی شاخه خودت push کن و یک Pull Request برای بازبینی بساز؛ اگر اتصال واقعی هنوز بررسی نشده، PR را Draft نگه دار.» (push و امکان ساخت Draft PR در حال تکمیل؛ مخزن هنگام بررسی خالی و بدون base/default branch بود.)
+- [ ] «خروجی را روی شاخه خودت push کن و یک Pull Request برای بازبینی بساز؛ اگر اتصال واقعی هنوز بررسی نشده، PR را Draft نگه دار.» (شاخه `feat/araz-auth-business-shell` push شد؛ ایجاد Draft PR تلاش شد اما GitHub آن را به‌دلیل نبود base ref به نام `main` رد کرد. `main` ساخته یا دست‌کاری نشد.)
 - [x] «بدون تأیید، به main ادغام یا روی محیط عمومی منتشر نکن.» (ادغام و انتشار انجام نشده است.)

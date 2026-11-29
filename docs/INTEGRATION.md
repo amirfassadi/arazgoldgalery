@@ -43,3 +43,9 @@
 5. origin HTTPS محیط تست/Stage و دستورالعمل امن راه‌اندازی همراه با حساب آزمایشی مجاز ارائه شود؛ بدون secret در فرانت‌اند. سیاست cookie/CSRF/Origin و مسیر fallback SPA برای `/bff` نیز باید در استقرار حفظ شود.
 
 تا رفع این موارد، تنها build/UI و درخواست‌های شبیه‌سازی‌شده در آزمون خودکار قابل ارزیابی‌اند؛ آزمون HTTP با BFF/Identity واقعی در این تحویل انجام نشده است.
+
+## وضعیت تحویل GitHub
+
+- شاخه مستقل `feat/araz-auth-business-shell` با commit `333266f62c21f50eaae8623545c9e88e429216f0` به مخزن مقصد push شد.
+- ساخت Draft Pull Request به `main` با GitHub CLI تلاش شد؛ GitHub به‌علت نبود ref شاخه‌ای `main` آن را رد کرد (`Base ref must be a branch`, `Base sha can't be blank`).
+- برای حفظ محدوده‌ی مجاز، شاخه `main` ایجاد یا تغییر داده نشد؛ PR، ادغام و انتشار عمومی انجام نشده‌اند. برای ادامه‌ی review، مالک مخزن باید base/default branch را ایجاد کند یا شاخه‌ی پایه‌ی موجود و مجاز را مشخص کند.
