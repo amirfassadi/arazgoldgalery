@@ -6,4 +6,11 @@ coverage/
 .env
 .env.*
 !.env.example
+playwright-report/
+test-results/
 .DS_Store
+deploy/output/
+deploy/static-review-*/
+screenshots/
+__pycache__/
+*.py[cod]

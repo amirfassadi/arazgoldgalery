@@ -1,25 +1,16 @@
 {
   "name": "arazgoldgalery",
-  "version": "0.1.0",
   "private": true,
-  "engines": {
-    "node": ">=20.9 <25"
-  },
+  "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build --webpack",
-    "start": "next start",
-    "typecheck": "tsc --noEmit"
-  },
-  "dependencies": {
-    "next": "16.4.5",
-    "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "dev": "node ../SmartCorePlatform/tools/p01/p01.mjs start",
+    "doctor": "node ../SmartCorePlatform/tools/p01/p01.mjs doctor",
+    "status": "node ../SmartCorePlatform/tools/p01/p01.mjs status",
+    "test:integration": "node ../SmartCorePlatform/tools/p01/p01.mjs test-bff",
+    "test:e2e": "node --env-file-if-exists=.env.local e2e/owner-flow.mjs",
+    "test:e2e:protected-preview": "node e2e/protected-preview-login.mjs"
   },
   "devDependencies": {
-    "@types/node": "24.10.1",
-    "@types/react": "19.2.7",
-    "@types/react-dom": "19.2.3",
-    "typescript": "5.9.3"
+    "playwright": "1.64.0"
   }
 }

@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#183c35">
+    <title>آراز | مدیریت فروشگاه</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="stylesheet" href="/smartcore.css">
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="صفحه اصلی آراز">
+        <span class="brand-mark" aria-hidden="true">آ</span>
+        <span><strong>آراز</strong><small>همراه کسب‌وکار شما</small></span>
+      </a>
+      <span class="secure-label">ورود امن</span>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">مدیریت فروشگاه</p>
+        <h1 id="page-title">خوش آمدید</h1>
+        <p>برای مشاهده اطلاعات فروشگاه‌های مجاز خود وارد شوید.</p>
+      </section>
+
+      <aside id="preview-limits" class="notice preview-limits" role="note" aria-labelledby="preview-limits-title">
+        <strong id="preview-limits-title">محدودیت‌های این نسخه</strong>
+        <p>این پیش‌نمایش فقط با حساب‌های آزمایشیِ ازپیش‌ساخته‌شده در دسترس بازبین‌های مجاز است. ثبت‌نام، OTP، بازیابی حساب، معامله و عملیات مالی غیرفعال‌اند؛ داده‌ها آزمایشی هستند و SMS واقعی ارسال نمی‌شود.</p>
+      </aside>
+
+      <p id="status" class="notice" role="status" aria-live="polite" hidden></p>
+
+      <section id="invitation-panel" class="panel" aria-labelledby="invitation-title" hidden>
+        <h2 id="invitation-title">دعوت کسب‌وکار</h2>
+        <p>برای بررسی دعوت، با حساب مجاز خود وارد شوید.</p>
+        <p id="invitation-preview-unavailable" class="hint" hidden>پذیرش دعوت در این پیکربندی پیش‌نمایش فعال نیست؛ این صفحه حساب جدید ایجاد نمی‌کند.</p>
+        <p class="hint">با پذیرش دعوت، نام و شمارهٔ موبایل تأییدشدهٔ شما به معرف همین کسب‌وکار نمایش داده می‌شود. رابطه تا تصمیم معرف در انتظار می‌ماند و پذیرش به‌تنهایی دسترسی معامله ایجاد نمی‌کند.</p>
+        <label class="consent-label">
+          <input id="invitation-disclosure-consent" type="checkbox">
+          اطلاع‌رسانی نمایش نام و موبایل به معرف همین کسب‌وکار را خواندم.
+        </label>
+        <button id="accept-invitation-button" class="primary" type="button" disabled>پذیرش دعوت</button>
+      </section>
+
+      <section id="registration-panel" class="panel" aria-labelledby="registration-title" hidden>
+        <h2 id="registration-title">ساخت حساب برای پذیرش دعوت</h2>
+        <form id="registration-form" novalidate>
+          <label for="registration-display-name">نام نمایشی</label>
+          <input id="registration-display-name" maxlength="120" autocomplete="name" required>
+          <label for="registration-mobile">شماره موبایل</label>
+          <input id="registration-mobile" type="tel" inputmode="tel" autocomplete="tel"
+            dir="ltr" placeholder="+989121234567" required>
+          <label for="registration-password">رمز عبور</label>
+          <input id="registration-password" type="password" minlength="12" maxlength="128"
+            autocomplete="new-password" required>
+          <button id="registration-submit" class="primary" type="submit">ارسال کد تأیید</button>
+        </form>
+        <form id="registration-verification-form" novalidate hidden>
+          <label for="registration-code">کد تأیید ارسال‌شده به موبایل</label>
+          <input id="registration-code" inputmode="numeric" autocomplete="one-time-code" required>
+          <button id="registration-verify" class="primary" type="submit">تأیید کد و تکمیل ثبت‌نام</button>
+        </form>
+        <p id="registration-status" class="hint" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="login-panel" class="panel" aria-labelledby="login-title">
+        <h2 id="login-title">ورود به آراز</h2>
+        <form id="login-form" novalidate>
+          <label for="mobile">ایمیل یا شماره موبایل حساب آزمایشی</label>
+          <input id="mobile" name="mobile" type="text" autocomplete="username"
+            dir="ltr" placeholder="reviewer-01@preview.invalid" required>
+          <label for="password">رمز عبور</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button id="login-button" class="primary" type="submit">ورود</button>
+        </form>
+        <p class="hint">حساب در حال تأیید یا آماده‌سازی هنوز امکان ورود ندارد.</p>
+      </section>
+
+      <section id="dashboard" class="dashboard" aria-labelledby="dashboard-title" hidden>
+        <div class="dashboard-heading">
+          <div>
+            <p class="eyebrow">حساب شما</p>
+            <h2 id="dashboard-title"></h2>
+          </div>
+          <button id="logout-button" class="secondary" type="button">خروج</button>
+        </div>
+        <p id="preview-dashboard-note" class="notice preview-limits" hidden>
+          ورود با حساب بازبین مجاز انجام شد. در این اجرای محدود، ثبت‌نام، OTP، بازیابی، دعوت، معامله و عملیات مالی در سمت سرور فعال نیستند.
+        </p>
+        <div class="store-layout">
+          <section class="panel store-panel" aria-labelledby="stores-title">
+            <h3 id="stores-title">فروشگاه‌های مجاز</h3>
+            <ul id="business-list" class="business-list"></ul>
+            <p id="empty-businesses" class="hint" hidden>
+              حساب شما فعال است، اما هنوز فروشگاه مجازی برای آن ثبت نشده است.
+            </p>
+            <section id="business-creation-panel" aria-labelledby="business-creation-title" hidden>
+              <h4 id="business-creation-title">ایجاد کسب‌وکار</h4>
+              <p class="hint">فقط Person فعال و آمادهٔ Identity که مالک سازمان فعال است می‌تواند کسب‌وکار بسازد. مالکیت و قابلیت‌ها در سرور ثبت می‌شوند.</p>
+              <form id="business-creation-form">
+                <label for="business-creation-name">نام کسب‌وکار</label>
+                <input id="business-creation-name" type="text" maxlength="100" required>
+                <fieldset>
+                  <legend>قابلیت‌ها</legend>
+                  <div id="business-creation-capabilities"></div>
+                </fieldset>
+                <button id="business-creation-submit" class="primary" type="submit">ایجاد کسب‌وکار</button>
+              </form>
+            </section>
+          </section>
+          <section id="business-detail" class="panel business-detail" aria-live="polite">
+            <h3>اطلاعات فروشگاه</h3>
+            <p id="detail-placeholder" class="hint">برای مشاهده جزئیات، یک فروشگاه را انتخاب کنید.</p>
+            <dl id="detail-fields" hidden>
+              <div><dt>نام فروشگاه</dt><dd id="detail-name"></dd></div>
+              <div><dt>وضعیت</dt><dd id="detail-status"></dd></div>
+              <div><dt>زبان پیش‌فرض</dt><dd id="detail-locale"></dd></div>
+              <div><dt>قابلیت‌های فعال</dt><dd id="detail-capabilities"></dd></div>
+              <div><dt>شناسه فروشگاه</dt><dd id="detail-id" dir="ltr"></dd></div>
+            </dl>
+          </section>
+        </div>
+        <section id="capability-configuration-panel" class="panel" aria-labelledby="capability-configuration-title" hidden>
+          <h3 id="capability-configuration-title">قابلیت‌های کسب‌وکار</h3>
+          <p class="hint">فقط مالک فعال می‌تواند ترکیب قابلیت‌ها را تغییر دهد. تغییر این انتخاب، داده‌های قبلی را حذف نمی‌کند و به‌تنهایی مجوز عملیات ایجاد نمی‌کند.</p>
+          <div id="business-configuration-capabilities"></div>
+          <p class="hint">قابلیت Commerce در این نسخه به معنی فعال‌شدن معامله، فروش، پرداخت یا قابلیت Trading نیست.</p>
+          <button id="save-capabilities-button" class="secondary" type="button">ذخیره قابلیت‌ها</button>
+        </section>
+        <section id="commerce-catalog-panel" class="panel" aria-labelledby="commerce-catalog-title" hidden>
+          <h3 id="commerce-catalog-title">کاتالوگ کالا</h3>
+          <p class="hint">تعریف کالا مرجع هویت و واحد آن است؛ موجودی یا نرخ ایجاد نمی‌کند. پس از مصرف پایدار، واحد و عیار قابل ویرایش نیست؛ برای مشخصات تازه کالای جدید بسازید و کد کالای قبلی را ارجاع دهید. موجودی یا تعهد قبلی خودکار منتقل نمی‌شود.</p>
+          <form id="commerce-catalog-form">
+            <label for="catalog-item-type">نوع کالا</label>
+            <select id="catalog-item-type" required>
+              <option value="GOLD">طلا</option>
+              <option value="SILVER">نقره</option>
+              <option value="GENERAL">کالای عمومی</option>
+              <option value="FOREIGN_BANKNOTE">اسکناس ارزی</option>
+            </select>
+            <label for="catalog-code">کد کالا</label>
+            <input id="catalog-code" maxlength="64" required autocomplete="off">
+            <label for="catalog-supersedes-code">کد کالای قبلی (اختیاری)</label>
+            <input id="catalog-supersedes-code" maxlength="64" autocomplete="off">
+            <label for="catalog-unit">واحد</label>
+            <select id="catalog-unit" required>
+              <option value="g">گرم</option>
+              <option value="piece">عدد</option>
+              <option value="banknote">اسکناس</option>
+            </select>
+            <label for="catalog-quantity-step">گام مقدار</label>
+            <input id="catalog-quantity-step" value="0.001" inputmode="decimal" required>
+            <div id="catalog-gold-fields">
+              <label for="catalog-karat-label">برچسب عیار</label>
+              <select id="catalog-karat-label">
+                <option value="18">۱۸ عیار</option>
+                <option value="24">۲۴ عیار</option>
+              </select>
+            </div>
+            <div id="catalog-fineness-fields">
+              <label for="catalog-fineness">خلوص دقیق (در هزار)</label>
+              <select id="catalog-fineness"></select>
+              <p class="hint">برچسب عیار از خلوص دقیق جداست. مقدار دقیق بدون گردکردن ذخیره می‌شود؛ عدد PPM در این رابط وارد یا نمایش داده نمی‌شود.</p>
+            </div>
+            <div id="catalog-banknote-fields" hidden>
+              <label for="catalog-currency">ارز اسکناس</label>
+              <select id="catalog-currency">
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+                <option value="AED">AED</option>
+              </select>
+              <label for="catalog-denomination">مبلغ اسمی</label>
+              <input id="catalog-denomination" inputmode="numeric" value="100">
+            </div>
+            <button id="catalog-create-button" class="primary" type="submit">ثبت کالا</button>
+          </form>
+          <p id="catalog-status" class="hint" role="status" aria-live="polite"></p>
+          <ul id="catalog-items" class="business-list" aria-label="کالاهای مشاهده‌شده"></ul>
+        </section>
+        <section id="purchase-reference-panel" class="panel" aria-labelledby="purchase-reference-title" hidden>
+          <h3 id="purchase-reference-title">تعریف قطعه یا محموله و مبنای خرید</h3>
+          <p class="hint">کد کالا باید به مرجع canonical موجود تعلق داشته باشد. ثبت این تعریف فقط هویت، مقدار و snapshot مبنای خرید را ذخیره می‌کند؛ موجودی فیزیکی، مالکیت یا پرداخت ایجاد نمی‌شود.</p>
+          <form id="purchase-reference-form">
+            <label for="purchase-reference-type">نوع مرجع فیزیکی</label>
+            <select id="purchase-reference-type" required>
+              <option value="LOT">محمولهٔ قابل تقسیم (LOT)</option>
+              <option value="UNIQUE_PIECE">قطعهٔ یکتا</option>
+            </select>
+            <label for="purchase-reference-code">کد قطعه یا محموله</label>
+            <input id="purchase-reference-code" maxlength="64" required autocomplete="off">
+            <label for="purchase-reference-item-code">کد کالای canonical</label>
+            <input id="purchase-reference-item-code" maxlength="64" required autocomplete="off">
+            <label for="purchase-reference-quantity">مقدار بر حسب واحد مرجع کالا</label>
+            <input id="purchase-reference-quantity" inputmode="decimal" required>
+            <label for="purchase-reference-basis">مبنای ورودی خرید</label>
+            <select id="purchase-reference-basis" required>
+              <option value="TOTAL_AMOUNT">مبلغ کل صریح محموله</option>
+              <option value="UNIT_PRICE">قیمت واحد صریح</option>
+            </select>
+            <div id="purchase-reference-total-fields">
+              <label for="purchase-reference-total">مبلغ کل (ریال؛ مضرب ۱۰)</label>
+              <input id="purchase-reference-total" inputmode="numeric" pattern="[0-9]+">
+            </div>
+            <div id="purchase-reference-unit-fields" hidden>
+              <label for="purchase-reference-unit-price">قیمت هر واحد (ریال؛ مضرب ۱۰)</label>
+              <input id="purchase-reference-unit-price" inputmode="numeric" pattern="[0-9]+">
+              <label for="purchase-reference-price-unit">واحد صریح قیمت</label>
+              <select id="purchase-reference-price-unit">
+                <option value="g">گرم</option>
+                <option value="piece">عدد</option>
+                <option value="banknote">اسکناس</option>
+              </select>
+            </div>
+            <button id="purchase-reference-create-button" class="primary" type="submit">ثبت مرجع و snapshot خرید</button>
+          </form>
+          <button id="purchase-reference-history-button" class="secondary" type="button">خواندن تاریخچهٔ کالای canonical</button>
+          <p id="purchase-reference-status" class="hint" role="status" aria-live="polite"></p>
+          <ul id="purchase-reference-history" class="business-list" aria-label="قطعه‌ها و محموله‌های ثبت‌شده"></ul>
+        </section>
+        <section id="manual-rate-panel" class="panel" aria-labelledby="manual-rate-title" hidden>
+          <h3 id="manual-rate-title">نرخ دستی کالا</h3>
+          <p class="hint">نرخ به کالای canonical همین کسب‌وکار و واحد سرور متصل است. BUY/SELL از دید کسب‌وکار ثبت می‌شود. اعتبار باید صریح باشد؛ پیش‌نمایش چیزی منتشر نمی‌کند.</p>
+          <form id="manual-rate-form">
+            <label for="manual-rate-item-code">کد کالای canonical</label>
+            <input id="manual-rate-item-code" maxlength="64" required autocomplete="off">
+            <label for="manual-rate-side">جهت از دید کسب‌وکار</label>
+            <select id="manual-rate-side" required>
+              <option value="BUY">خرید کسب‌وکار (BUY)</option>
+              <option value="SELL">فروش کسب‌وکار (SELL)</option>
+            </select>
+            <label for="manual-rate-amount">نرخ واحد (ریال؛ مضرب ۱۰)</label>
+            <input id="manual-rate-amount" inputmode="numeric" pattern="[0-9]+" required>
+            <label for="manual-rate-valid-until">اعتبار تا (زمان محلی)</label>
+            <input id="manual-rate-valid-until" type="datetime-local" required>
+            <button id="manual-rate-preview-button" class="secondary" type="button">پیش‌نمایش</button>
+            <button id="manual-rate-publish-button" class="primary" type="button" disabled>انتشار نسخه جدید</button>
+          </form>
+          <p id="manual-rate-status" class="hint" role="status" aria-live="polite"></p>
+          <div class="actions">
+            <button id="manual-rate-current-button" class="secondary" type="button">خواندن نرخ معتبر</button>
+            <button id="manual-rate-history-button" class="secondary" type="button">خواندن تاریخچه</button>
+          </div>
+          <p id="manual-rate-current" class="hint" role="status" aria-live="polite"></p>
+          <ul id="manual-rate-history" class="business-list" aria-label="تاریخچه نرخ"></ul>
+        </section>
+        <section id="relationship-status-panel" class="panel" aria-labelledby="relationship-status-title" hidden>
+          <h3 id="relationship-status-title">وضعیت معرفی مشتری</h3>
+          <p id="relationship-status-text" role="status" aria-live="polite"></p>
+          <button id="refresh-relationship-status-button" class="secondary" type="button">به‌روزرسانی وضعیت</button>
+        </section>
+        <section id="invitation-management-panel" class="panel" aria-labelledby="invitation-management-title" hidden>
+          <h3 id="invitation-management-title">مدیریت دعوت و معرفی مشتری</h3>
+          <p class="hint">مجوز دعوت مشتری فعال را فقط مالک همان کسب‌وکار می‌تواند اعطا یا لغو کند؛ Business آن را هنگام صدور هم دوباره بررسی می‌کند. این فرم پیام نمی‌فرستد. فقط نام و موبایل تأییدشدهٔ مشتریانی که خودتان معرفی کرده‌اید نمایش داده می‌شود.</p>
+          <form id="invitation-form">
+            <label for="invitation-purpose">نوع دعوت</label>
+            <select id="invitation-purpose" required>
+              <option value="CUSTOMER">مشتری</option>
+              <option value="STAFF">همکار</option>
+            </select>
+            <label for="invitation-proof-method">روش اثبات تماس</label>
+            <select id="invitation-proof-method" required>
+              <option value="VerifiedMobile">موبایل تأییدشده</option>
+              <option value="VerifiedEmail">ایمیل تأییدشده</option>
+            </select>
+            <label for="invitation-contact">موبایل یا ایمیل دعوت‌شونده</label>
+            <input id="invitation-contact" type="text" maxlength="254" autocomplete="off" required>
+            <button id="issue-invitation-button" class="primary" type="submit">صدور دعوت</button>
+          </form>
+          <div id="issued-invitation" hidden>
+            <label for="invitation-link">پیوند یک‌بارمصرف؛ آن را امن به دعوت‌شونده برسانید</label>
+            <input id="invitation-link" type="url" readonly dir="ltr">
+            <button id="revoke-invitation-button" class="secondary" type="button">ابطال دعوت</button>
+          </div>
+          <div class="section-heading">
+            <h4>مشتری‌هایی که معرفی کرده‌اید</h4>
+            <button id="refresh-introductions-button" class="secondary" type="button">به‌روزرسانی فهرست</button>
+          </div>
+          <ul id="pending-introductions" class="pending-introductions"></ul>
+        </section>
+      </section>
+    </main>
+
+    <footer>آراز · اطلاعات از سرویس امن دریافت می‌شود.</footer>
+  </body>
+</html>
