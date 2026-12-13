@@ -1,0 +1,12 @@
+# managed-by-araz-cicd-20261213
+[Unit]
+Description=Check Araz production for CI-verified updates every two minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+Persistent=true
+Unit=araz-deploy.service
+
+[Install]
+WantedBy=timers.target

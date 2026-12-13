@@ -1,0 +1,16 @@
+# managed-by-araz-cicd-20261213
+[Unit]
+Description=Deploy CI-verified Araz production revisions
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/araz-deploy
+TimeoutStartSec=25min
+UMask=0077
+Environment=PYTHONDONTWRITEBYTECODE=1
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/araz /var/lib/araz-deploy /var/cache/araz-build /run
+
