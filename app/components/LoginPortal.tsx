@@ -197,7 +197,7 @@ export default function LoginPortal() {
           {!bffEnabled && (
             <div className="status-banner status-warning" role="status">
               <span className="status-icon" aria-hidden="true">i</span>
-              <span><strong>اتصال به سرویس ورود خاموش است</strong><small>فرم در این نسخه نمایشی ارسال نمی‌شود؛ برای دیدن طرح، پیش‌نمایش جداگانه را باز کنید.</small></span>
+              <span><strong>نسخه اولیه آراز گلد آنلاین است</strong><small>ورود و خدمات حساب کاربری به‌زودی فعال می‌شوند. فعلاً می‌توانید پیش‌نمایش طراحی را ببینید.</small></span>
             </div>
           )}
 
@@ -221,7 +221,7 @@ export default function LoginPortal() {
             </div>
           ) : view === 'anonymous' ? (
             <>
-              <div className="form-heading"><p className="overline">ورود به فضای کاربری</p><h2>به حساب خود وارد شوید</h2><p>برای ادامه، شماره موبایل و رمز عبور را وارد کنید.</p></div>
+              <div className="form-heading"><p className="overline">ورود به فضای کاربری</p><h2>{bffEnabled ? 'به حساب خود وارد شوید' : 'به آراز گلد خوش آمدید'}</h2><p>{bffEnabled ? 'برای ادامه، شماره موبایل و رمز عبور را وارد کنید.' : 'در حال آماده‌سازی خدمات هستیم؛ ورود به حساب هنوز فعال نیست.'}</p></div>
               {notice && <p className="notice notice-info" role="status">{notice}</p>}
               <form className="login-form" onSubmit={submit} ref={formRef}>
                 <label className="field-label" htmlFor="mobile">شماره موبایل</label>
@@ -236,9 +236,9 @@ export default function LoginPortal() {
                   <input id="password" name="password" type="password" dir="ltr" autoComplete="current-password" placeholder="رمز عبور خود را وارد کنید" required minLength={1} maxLength={128} aria-invalid={phoneInvalid} aria-describedby={error ? 'login-error' : undefined} disabled={!bffEnabled || busy} />
                 </div>
                 <button className="submit-button" type="submit" disabled={!bffEnabled || busy || secondsLeft > 0}>
-                  <span>{busy ? 'در حال بررسی…' : secondsLeft > 0 ? `تلاش دوباره پس از ${secondsLeft} ثانیه` : 'ورود به حساب'}</span><span className="button-arrow" aria-hidden="true">←</span>
+                  <span>{!bffEnabled ? 'ورود — به‌زودی' : busy ? 'در حال بررسی…' : secondsLeft > 0 ? `تلاش دوباره پس از ${secondsLeft} ثانیه` : 'ورود به حساب'}</span><span className="button-arrow" aria-hidden="true">←</span>
                 </button>
-                <p className="secure-caption"><span aria-hidden="true">◇</span> اطلاعات ورود فقط برای سرویس امن ارسال می‌شود.</p>
+                <p className="secure-caption"><span aria-hidden="true">◇</span> {bffEnabled ? 'اطلاعات ورود فقط برای سرویس امن ارسال می‌شود.' : 'در این نسخه هیچ اطلاعات ورودی دریافت یا ارسال نمی‌شود.'}</p>
               </form>
             </>
           ) : view === 'error' ? (
@@ -256,7 +256,7 @@ export default function LoginPortal() {
         </section>
       </div>
 
-      <footer className="site-footer"><span>آراز گلد گالری</span><span>رابط پیشنهادی · هویت بصری نهایی قابل تنظیم است</span></footer>
+      <footer className="site-footer"><span>آراز گلد گالری</span><span>{bffEnabled ? 'فضای اختصاصی اعضا' : 'نسخه اولیه · خدمات حساب کاربری به‌زودی'}</span></footer>
     </main>
   );
 }
