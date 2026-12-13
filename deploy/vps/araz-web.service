@@ -1,0 +1,32 @@
+# managed-by-araz-vps-20261213
+[Unit]
+Description=Araz Gold Gallery frontend
+After=network.target
+
+[Service]
+Type=simple
+User=araz-web
+Group=araz-web
+WorkingDirectory=/srv/araz/current
+Environment=NODE_ENV=production
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=4181
+Environment=NEXT_TELEMETRY_DISABLED=1
+# Replace /usr/bin/node only if the verified system-wide Node executable differs.
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target
