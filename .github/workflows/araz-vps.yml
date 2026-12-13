@@ -58,8 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           endpoint="repos/$GITHUB_REPOSITORY/git/ref/tags/araz-ci/$GITHUB_SHA"
-          existing=$(gh api "$endpoint" --jq '.object.sha' 2>/dev/null || true)
-          if [ -n "$existing" ]; then
+          if existing=$(gh api "$endpoint" --jq '.object.sha' 2>/dev/null); then
             test "$existing" = "$GITHUB_SHA"
           else
             gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
