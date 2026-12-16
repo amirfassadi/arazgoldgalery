@@ -57,12 +57,23 @@ let requestToken;
 let csrfInFlight;
 let currentBusinessId;
 let currentBusinessCapabilities = [];
+let currentBusinessIsOwner = false;
+let businessSelection = 0;
 let pendingCapabilityRequest;
 let invitationToken;
 let acceptedBusinessId;
 let issuedInvitationId;
 let issuedInvitationBusinessId;
 let registrationFlowId;
+let registrationStage = "Start";
+let registrationContact = "";
+let registrationExpiresAt = 0;
+let registrationResendAt = 0;
+let registrationRetryAt = 0;
+let registrationBusy = false;
+let registrationCompleting = false;
+let registrationDismissed = false;
+let registrationGeneration = 0;
 let authenticated = false;
 let previewCapabilities;
 let capabilityDefinitions = [];
@@ -78,6 +89,12 @@ function message(text, kind = "info") {
 }
 
 function messageFor(code) {
+  if (code === "VALIDATION_FAILED") return "اطلاعات ثبت‌نام معتبر نیست؛ نام، راه تماس و رمز عبور را بررسی کنید.";
+  if (code === "VERIFICATION_FAILED") return "کد تأیید معتبر نیست یا اعتبار آن پایان یافته است.";
+  if (code === "REGISTRATION_FLOW_EXPIRED") return "مهلت ثبت‌نام پایان یافته است؛ دوباره شروع کنید.";
+  if (code === "USERNAME_UNAVAILABLE") return "این نام کاربری در دسترس نیست؛ نام دیگری انتخاب کنید.";
+  if (code === "RATE_LIMITED") return "تعداد درخواست‌ها زیاد است؛ پس از پایان زمان انتظار دوباره تلاش کنید.";
+  if (code === "SESSION_ALREADY_ACTIVE") return "حسابی در این مرورگر وارد شده است؛ صفحه را تازه‌سازی کنید.";
   if (code === "REAUTHENTICATION_REQUIRED") return "نشست شما پایان یافته است؛ دوباره وارد شوید.";
   if (code === "NOT_FOUND") return "این فروشگاه برای حساب شما مجاز نیست.";
   if (code === "UNAUTHORIZED") return "ورود ممکن نشد. رمز را بررسی کنید؛ حساب pending یا در حال آماده‌سازی هنوز آماده ورود نیست.";
@@ -149,6 +166,7 @@ async function loadPreviewCapabilities() {
   ];
   if (requiredFlags.some((flag) => typeof result[flag] !== "boolean")) throw new Error("BFF_UNAVAILABLE");
   previewCapabilities = result;
+  document.querySelector("#preview-limits").hidden = !result.reviewerAccountsOnly;
 }
 
 async function post(path, body, extraHeaders = {}) {
@@ -162,7 +180,10 @@ async function post(path, body, extraHeaders = {}) {
   });
   if (response.status === 204) return { response, payload: null };
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error(payload.code || "BFF_UNAVAILABLE"), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error(payload.code || "BFF_UNAVAILABLE"), {
+    status: response.status,
+    retryAfterSeconds: payload.retryAfterSeconds ?? Number(response.headers.get("Retry-After")),
+  });
   return { response, payload };
 }
 
@@ -212,6 +233,9 @@ async function loadCapabilityDefinitions() {
 
 function showLogin(text) {
   authenticated = false;
+  businessSelection++;
+  currentBusinessIsOwner = false;
+  resetManagementPanels();
   updateInvitationAcceptanceAvailability();
   relationshipStatusPanel.hidden = true;
   invitationManagementPanel.hidden = true;
@@ -241,10 +265,12 @@ function showLogin(text) {
   detailFields.hidden = true;
   document.querySelector("#detail-placeholder").hidden = false;
   if (text) message(text);
+  renderRegistration();
 }
 
 function showDashboard(person) {
   authenticated = true;
+  resetRegistration();
   updateInvitationAcceptanceAvailability();
   loginPanel.hidden = true;
   dashboard.hidden = false;
@@ -729,70 +755,193 @@ invitationDisclosureConsent.addEventListener("change", updateInvitationAcceptanc
 
 registrationForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const button = document.querySelector("#registration-submit");
-  button.disabled = true;
+  if (registrationBusy || Date.now() < registrationRetryAt || !registrationForm.reportValidity()) return;
+  registrationBusy = true;
   registrationStatus.textContent = "";
+  const generation = registrationGeneration;
+  renderRegistration();
   try {
-    registrationFlowId = createRegistrationFlowId();
+    registrationFlowId ??= createRegistrationFlowId();
+    const contact = document.querySelector("#registration-mobile").value.trim();
+    const username = document.querySelector("#registration-username").value.trim();
     const body = {
       flowId: registrationFlowId,
-      mobile: document.querySelector("#registration-mobile").value.trim(),
+      ...(contact.includes("@") ? { email: contact } : { mobile: contact }),
+      ...(username ? { username } : {}),
       password: document.querySelector("#registration-password").value,
       displayName: document.querySelector("#registration-display-name").value.trim(),
     };
-    const { response } = await post("/bff/register", body);
-    if (response.status !== 202) throw new Error("BFF_UNAVAILABLE");
-    registrationForm.hidden = true;
-    registrationVerificationForm.hidden = false;
+    const { response, payload } = await post("/bff/register", body);
+    if (generation !== registrationGeneration) return;
+    if (response.status !== 202 || payload.status !== "AwaitingVerification") throw new Error("BFF_UNAVAILABLE");
+    setRegistrationExpiry(payload.expiresAt);
+    registrationContact = contact;
+    registrationResendAt = Date.now() + registrationDelay(payload.resendAfterSeconds) * 1000;
+    registrationStage = "AwaitingVerification";
+    registrationForm.reset();
     registrationStatus.textContent = "کد تأیید را وارد کنید؛ پس از تکمیل، جداگانه وارد همین حساب شوید.";
   } catch (error) {
-    if (error.status === 401) showLogin(messageFor("REAUTHENTICATION_REQUIRED"));
-    else registrationStatus.textContent = messageFor(error.message);
+    if (generation === registrationGeneration) registrationFailure(error);
   } finally {
-    button.disabled = false;
+    if (generation === registrationGeneration) { registrationBusy = false; renderRegistration(); }
   }
 });
 
 registrationVerificationForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const button = document.querySelector("#registration-verify");
-  button.disabled = true;
+  if (registrationBusy || Date.now() < registrationRetryAt || Date.now() >= registrationExpiresAt
+    || !registrationFlowId || !registrationVerificationForm.reportValidity()) return;
+  registrationBusy = true;
+  const generation = registrationGeneration;
+  registrationStatus.textContent = "";
+  renderRegistration();
   try {
-    const code = document.querySelector("#registration-code").value.trim();
-    let result;
-    for (let attempt = 0; attempt < 10; attempt += 1) {
-      const { payload } = await post("/bff/register/verify", {
-        flowId: registrationFlowId,
-        code,
-      });
-      if (payload.status === "Ready") {
-        result = payload;
-        break;
-      }
-      if (payload.status !== "PendingCredential") throw new Error("BFF_UNAVAILABLE");
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-    }
-    if (!result) {
-      registrationStatus.textContent = "ثبت‌نام هنوز در حال آماده‌سازی است؛ کد را دوباره تأیید کنید.";
+    const code = document.querySelector("#registration-code").value.trim()
+      .replace(/[۰-۹٠-٩]/g, digit => String(digit.charCodeAt(0) - (digit >= "۰" ? 1776 : 1632)));
+    if (registrationStage === "SetupRequired") {
+      const { response, payload } = await post("/bff/register/setup", { flowId: registrationFlowId, code });
+      if (generation !== registrationGeneration) return;
+      if (response.status !== 202 || payload.status !== "AwaitingSetup") throw new Error("BFF_UNAVAILABLE");
+      setRegistrationExpiry(payload.expiresAt);
+      registrationStage = "AwaitingSetup";
+      registrationCompleting = true;
+      document.querySelector("#registration-code").value = "";
+      registrationStatus.textContent = "کد تازهٔ تنظیم رمز و رمز عبور جدید را وارد کنید.";
       return;
     }
-    const mobile = document.querySelector("#registration-mobile").value.trim();
-    document.querySelector("#mobile").value = mobile;
-    document.querySelector("#registration-password").value = "";
-    document.querySelector("#registration-code").value = "";
-    registrationFlowId = undefined;
-    registrationVerificationForm.hidden = true;
-    registrationPanel.hidden = true;
-    loginPanel.hidden = false;
-    registrationStatus.textContent = "";
-    message("ثبت‌نام تکمیل شد؛ برای پذیرش دعوت وارد حساب خود شوید.", "success");
+    const path = registrationCompleting ? "/bff/register/complete" : "/bff/register/verify";
+    const proof = { flowId: registrationFlowId, code,
+      ...(registrationCompleting ? { newPassword: document.querySelector("#registration-new-password").value } : {}) };
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const { payload } = await post(path, proof);
+      if (generation !== registrationGeneration) return;
+      if (payload.status === "Ready" || !registrationCompleting && payload.status === "SignInRequired") {
+        finishRegistration(payload.credentialOutcome === "ExistingWinner", payload.status === "SignInRequired");
+        return;
+      }
+      if (!registrationCompleting && payload.status === "SetupRequired") {
+        registrationStage = "SetupRequired";
+        registrationStatus.textContent = "تنظیم رمز لازم است؛ با همین کد تأیید، درخواست کد تنظیم رمز را ارسال کنید.";
+        return;
+      }
+      if (payload.status !== "PendingCredential") throw new Error("BFF_UNAVAILABLE");
+      registrationStage = "PendingCredential";
+      registrationStatus.textContent = "حساب در حال آماده‌سازی است؛ هنوز امکان ورود ندارد.";
+      if (attempt === 9 || Date.now() >= registrationExpiresAt) break;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      if (generation !== registrationGeneration) return;
+    }
+    registrationStatus.textContent = "حساب همچنان در حال آماده‌سازی است؛ کمی بعد وضعیت را دوباره بررسی کنید.";
   } catch (error) {
-    if (error.status === 401) showLogin(messageFor("REAUTHENTICATION_REQUIRED"));
-    else registrationStatus.textContent = messageFor(error.message);
+    if (generation === registrationGeneration) registrationFailure(error);
   } finally {
-    button.disabled = false;
+    if (generation === registrationGeneration) { registrationBusy = false; renderRegistration(); }
   }
 });
+
+function registrationDelay(value) {
+  if (!Number.isFinite(value) || value < 0) throw new Error("BFF_UNAVAILABLE");
+  return value;
+}
+
+function setRegistrationExpiry(value) {
+  const expiry = Date.parse(value);
+  if (!Number.isFinite(expiry) || expiry <= Date.now()) throw new Error("BFF_UNAVAILABLE");
+  registrationExpiresAt = expiry;
+}
+
+function registrationFailure(error) {
+  const delay = Number(error.retryAfterSeconds);
+  if (Number.isFinite(delay) && delay > 0) registrationRetryAt = Date.now() + delay * 1000;
+  if (error.message === "REGISTRATION_FLOW_EXPIRED") registrationExpiresAt = Date.now();
+  registrationStatus.textContent = messageFor(error.message);
+}
+
+function resetRegistration() {
+  registrationGeneration += 1;
+  registrationFlowId = undefined;
+  registrationContact = "";
+  registrationStage = "Start";
+  registrationExpiresAt = registrationResendAt = registrationRetryAt = 0;
+  registrationBusy = registrationCompleting = registrationDismissed = false;
+  registrationForm.reset();
+  registrationVerificationForm.reset();
+  registrationStatus.textContent = "";
+  renderRegistration();
+}
+
+function finishRegistration(existingWinner, signInRequired) {
+  const contact = registrationContact;
+  resetRegistration();
+  registrationDismissed = true;
+  renderRegistration();
+  document.querySelector("#mobile").value = contact;
+  loginPanel.hidden = false;
+  message(existingWinner || signInRequired
+    ? "با رمز فعلی حساب وارد شوید؛ این فرایند تغییر رمز عبور قبلی را تأیید نمی‌کند."
+    : invitationToken ? "ثبت‌نام تکمیل شد؛ برای پذیرش دعوت وارد حساب خود شوید."
+      : "ثبت‌نام تکمیل شد؛ اکنون با ایمیل یا موبایل و رمز عبور خود وارد شوید.", "success");
+}
+
+function renderRegistration() {
+  registrationPanel.hidden = !previewCapabilities?.registrationEnabled || authenticated || registrationDismissed;
+  const start = registrationStage === "Start";
+  const expired = !start && registrationExpiresAt > 0 && Date.now() >= registrationExpiresAt;
+  const retry = Math.max(0, Math.ceil((registrationRetryAt - Date.now()) / 1000));
+  const resend = Math.max(0, Math.ceil((registrationResendAt - Date.now()) / 1000));
+  const blocked = registrationBusy || retry > 0;
+  registrationPanel.setAttribute("aria-busy", String(registrationBusy));
+  registrationForm.hidden = !start;
+  registrationVerificationForm.hidden = start;
+  for (const control of registrationForm.querySelectorAll("input, button")) control.disabled = blocked;
+  for (const control of registrationVerificationForm.querySelectorAll("input, button")) control.disabled = blocked || expired;
+  document.querySelector("#registration-setup-password").hidden = !registrationCompleting;
+  const nextPassword = document.querySelector("#registration-new-password");
+  nextPassword.required = registrationCompleting;
+  nextPassword.disabled = !registrationCompleting || blocked || expired;
+  document.querySelector("#registration-code-label").textContent = registrationStage === "SetupRequired"
+    ? "کد تأیید اولیه" : registrationCompleting ? "کد تنظیم رمز" : "کد تأیید";
+  document.querySelector("#registration-verify").textContent = registrationBusy ? "در حال بررسی…"
+    : registrationStage === "SetupRequired" ? "درخواست کد تنظیم رمز"
+      : registrationCompleting ? "تکمیل تنظیم رمز" : registrationStage === "PendingCredential"
+        ? "بررسی دوبارهٔ وضعیت" : "تأیید کد و تکمیل ثبت‌نام";
+  const resendButton = document.querySelector("#registration-resend");
+  resendButton.hidden = registrationStage !== "AwaitingVerification";
+  resendButton.disabled = blocked || expired || resend > 0;
+  resendButton.textContent = resend > 0 ? `ارسال دوباره پس از ${resend} ثانیه` : "ارسال دوبارهٔ کد";
+  const restart = document.querySelector("#registration-restart");
+  restart.hidden = start && !registrationFlowId;
+  restart.disabled = blocked;
+  document.querySelector("#registration-timing").textContent = retry > 0 ? `تا تلاش دوباره ${retry} ثانیه صبر کنید.`
+    : expired ? "مهلت این مرحله پایان یافته است؛ ثبت‌نام را دوباره شروع کنید." : "";
+}
+
+registrationForm.addEventListener("input", () => {
+  if (!registrationBusy && registrationStage === "Start") registrationFlowId = undefined;
+});
+document.querySelector("#registration-restart").addEventListener("click", () => {
+  if (!registrationBusy && Date.now() >= registrationRetryAt) resetRegistration();
+});
+document.querySelector("#registration-resend").addEventListener("click", async () => {
+  if (registrationBusy || registrationStage !== "AwaitingVerification" || !registrationFlowId
+    || Date.now() < Math.max(registrationResendAt, registrationRetryAt) || Date.now() >= registrationExpiresAt) return;
+  registrationBusy = true;
+  const generation = registrationGeneration;
+  renderRegistration();
+  try {
+    const { response, payload } = await post("/bff/register/resend", { flowId: registrationFlowId });
+    if (generation !== registrationGeneration) return;
+    if (response.status !== 202 || payload.status !== "Accepted") throw new Error("BFF_UNAVAILABLE");
+    registrationResendAt = Date.now() + registrationDelay(payload.resendAfterSeconds) * 1000;
+    document.querySelector("#registration-code").value = "";
+    registrationStatus.textContent = "درخواست ارسال دوباره ثبت شد؛ کد تازه را وارد کنید.";
+  } catch (error) {
+    if (generation === registrationGeneration) registrationFailure(error);
+  } finally {
+    if (generation === registrationGeneration) { registrationBusy = false; renderRegistration(); }
+  }
+});
+setInterval(() => { if (!registrationPanel.hidden) renderRegistration(); }, 1000);
 
 acceptInvitationButton.addEventListener("click", async () => {
   if (!authenticated || !invitationToken) return;
@@ -1009,8 +1158,13 @@ revokeInvitationButton.addEventListener("click", async () => {
 });
 
 async function readBusiness(businessId) {
+  const selection = ++businessSelection;
+  currentBusinessIsOwner = false;
+  updateManagementPanelVisibility();
+  resetManagementPanels();
   try {
     const { payload } = await post("/bff/business/read", { businessId });
+    if (selection !== businessSelection || !authenticated) return;
     const business = payload.business;
     if (!Array.isArray(business.capabilities)
       || business.capabilities.some((key) => typeof key !== "string" || !/^[A-Z][A-Z0-9_]{0,63}$/.test(key))) {
@@ -1024,11 +1178,12 @@ async function readBusiness(businessId) {
     }
     currentBusinessId = business.id;
     currentBusinessCapabilities = [...business.capabilities];
+    // The server includes organizationId only for an active owner of this Business.
+    currentBusinessIsOwner = Boolean(business.organizationId);
     commerceCatalogPanel.hidden = !previewCapabilities.commerceCatalogEnabled
       || !currentBusinessCapabilities.includes("COMMERCE");
     purchaseReferencePanel.hidden = commerceCatalogPanel.hidden;
-    customerAdminPanel.hidden = !previewCapabilities.businessCustomerAdminEnabled;
-    purchaseDocumentPanel.hidden = !previewCapabilities.purchaseDocumentsEnabled;
+    updateManagementPanelVisibility();
     manualRatePanel.hidden = !previewCapabilities.tradingEnabled
       || !currentBusinessCapabilities.includes("COMMERCE");
     resetManualRatePanel();
@@ -1056,6 +1211,7 @@ async function readBusiness(businessId) {
     message("");
     await loadPendingIntroductions();
   } catch (error) {
+    if (selection !== businessSelection) return;
     if (error.status === 401) showLogin(messageFor("REAUTHENTICATION_REQUIRED"));
     else message(messageFor(error.message), "error");
   }
@@ -1080,13 +1236,15 @@ async function loadBusinesses() {
   }
   if (businesses.length === 1) await readBusiness(businesses[0].id);
   else {
+    businessSelection++;
     currentBusinessId = undefined;
+    currentBusinessIsOwner = false;
     invitationManagementPanel.hidden = true;
     capabilityConfigurationPanel.hidden = true;
     commerceCatalogPanel.hidden = true;
     purchaseReferencePanel.hidden = true;
-  customerAdminPanel.hidden = true;
-  purchaseDocumentPanel.hidden = true;
+    updateManagementPanelVisibility();
+    resetManagementPanels();
     resetPurchaseReferencePanel();
     catalogItems.replaceChildren();
     catalogStatus.textContent = "";
@@ -1124,8 +1282,7 @@ saveCapabilitiesButton.addEventListener("click", async () => {
     commerceCatalogPanel.hidden = !previewCapabilities.commerceCatalogEnabled
       || !currentBusinessCapabilities.includes("COMMERCE");
     purchaseReferencePanel.hidden = commerceCatalogPanel.hidden;
-    customerAdminPanel.hidden = !previewCapabilities.businessCustomerAdminEnabled;
-    purchaseDocumentPanel.hidden = !previewCapabilities.purchaseDocumentsEnabled;
+    updateManagementPanelVisibility();
     manualRatePanel.hidden = !previewCapabilities.tradingEnabled
       || !currentBusinessCapabilities.includes("COMMERCE");
     resetManualRatePanel();
@@ -1252,6 +1409,31 @@ let selectedCustomerId;
 let pendingTradeAccess;
 let pendingPurchaseDocument;
 
+// Logout must not leave customer or purchase-document data in the DOM.
+function resetManagementPanels() {
+  customerList.replaceChildren();
+  sectionText(customersState, "");
+  customerDetail.hidden = true;
+  customerDetailFields.hidden = true;
+  for (const field of customerDetailFields.querySelectorAll("dd")) field.textContent = "";
+  customerIntroducerHistory.replaceChildren();
+  customerAccessHistory.replaceChildren();
+  sectionText(customerDetailState, "");
+  tradeAccessForm.hidden = true;
+  tradeAccessForm.reset();
+  sectionText(tradeAccessStatus, "");
+  selectedCustomerId = undefined;
+  pendingTradeAccess = undefined;
+  purchaseDocumentList.replaceChildren();
+  sectionText(purchaseDocumentListState, "");
+  purchaseDocumentDetail.hidden = true;
+  purchaseDocumentDetailFields.hidden = true;
+  for (const field of purchaseDocumentDetailFields.querySelectorAll("dd")) field.textContent = "";
+  purchaseDocumentForm.reset();
+  sectionText(purchaseDocumentStatus, "");
+  pendingPurchaseDocument = undefined;
+}
+
 const momentFormat = new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" });
 
 function sectionText(element, text, kind = "info") {
@@ -1298,8 +1480,13 @@ function managementError(error, element) {
   sectionText(element, messageFor(error.message), error.status === 403 ? "warning" : "error");
 }
 
+function updateManagementPanelVisibility() {
+  customerAdminPanel.hidden = !currentBusinessIsOwner || !previewCapabilities.businessCustomerAdminEnabled;
+  purchaseDocumentPanel.hidden = !currentBusinessIsOwner || !previewCapabilities.purchaseDocumentsEnabled;
+}
+
 function managementBusiness(element) {
-  if (!authenticated || !currentBusinessId) {
+  if (!authenticated || !currentBusinessId || !currentBusinessIsOwner) {
     sectionText(element, "برای این بخش یک فروشگاه مجاز را انتخاب کنید.");
     return false;
   }
@@ -1618,7 +1805,7 @@ async function initialize() {
   captureInvitation();
   try {
     await loadPreviewCapabilities();
-    if (previewCapabilities.registrationEnabled && invitationToken) registrationPanel.hidden = false;
+    renderRegistration();
     if (invitationToken && !previewCapabilities.invitationAcceptanceEnabled) {
       invitationPreviewUnavailable.hidden = false;
       document.querySelector(".consent-label").hidden = true;

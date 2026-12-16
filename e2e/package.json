@@ -1,0 +1,11 @@
+{
+  "name": "arazgoldgalery-preview-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:protected-preview": "node protected-preview-login.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.64.0"
+  }
+}

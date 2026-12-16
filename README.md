@@ -1,21 +1,59 @@
-# آراز گلد گالری — رابط ورود
+# Araz frontend
 
-پوسته‌ی فارسی و راست‌به‌چپ برای ورود با موبایل، مشاهده وضعیت نشست و نمایش بخش کسب‌وکار. این شاخه متکی به قرارداد مرورگر BFF از مخزن SmartCoreIdentity است؛ اتصال در پیش‌فرض خاموش است. API مجاز کسب‌وکار در شاخه‌های مرجع یافت نشد، بنابراین صفحه اجرایی کسب‌وکار داده واقعی یا ساختگی نشان نمی‌دهد.
+This repository contains only the Araz-branded web experience. Identity,
+Business authorization, invitations and domain rules remain in their owning
+services. The browser uses the same-origin BFF; it does not store bearer tokens
+or grant authority based on a URL or client-selected role.
 
-## اجرا
+## Local Development
 
-```bash
+Requirements and the isolated PostgreSQL, Identity, Business and BFF setup are
+owned by the shared P01 runner. Copy its non-secret example configuration and
+set the local PostgreSQL 18 binary path when it cannot be discovered:
+
+```powershell
+Copy-Item ..\SmartCorePlatform\tools\p01\.env.example ..\SmartCorePlatform\tools\p01\.env.local
+notepad ..\SmartCorePlatform\tools\p01\.env.local
 npm ci
-cp .env.example .env.local
+npm run doctor
 npm run dev
+npm run status
 ```
 
-سپس `http://localhost:3000` را باز کنید. پیش‌نمایش نمونه و مستقل در `http://localhost:3000/preview` است و با برچسب واضح «داده نمونه» نمایش داده می‌شود.
+Open `https://localhost:7443/`. P01 generates local credentials outside this
+repository and keeps Development and test databases separate. Do not copy
+secrets into this repository or use a real account for acceptance.
 
-## فعال‌سازی اتصال BFF
+The browser E2E origin and optional local browser executable may be copied from
+`.env.example` to `.env.local`; neither setting contains authentication data.
+The E2E fixture accepts account data through the P01 test harness only.
 
-`NEXT_PUBLIC_BFF_ACCOUNTS_ENABLED` به‌صورت پیش‌فرض `false` است. این متغیر `NEXT_PUBLIC_` هنگام build در خروجی قرار می‌گیرد؛ برای فعال‌سازی یا تغییر آن باید build را دوباره بسازید و deploy کنید. فقط وقتی آن را `true` کنید که BFF هم‌مبدأ و متناسب با قرارداد B1 در دسترس و توسط تیم بک‌اند تأیید شده باشد. برنامه به `/bff/csrf`, `/bff/login`, `/bff/me`, `/bff/logout` درخواست می‌فرستد؛ توکن‌های Identity در مرورگر دریافت یا نگهداری نمی‌شوند. در این تحویل اتصال با محیط واقعی آزموده نشده است.
+## Repeatable integration acceptance
 
-## وضعیت اسناد
+From this repository, run:
 
-جزئیات منابع، موارد مفقود و درخواست‌های مشخص از تیم بک‌اند در [`docs/INTEGRATION.md`](docs/INTEGRATION.md) آمده است. تصمیم‌های پیاده‌سازی و طراحی در [`plan.md`](plan.md) ثبت شده‌اند.
+```powershell
+npm run test:integration
+```
+
+This delegates to the existing shared P01 `test-bff` runner. It uses isolated
+test databases, the existing Identity and Business migrations, local BFF
+hosts, HTTPS loopback and real Chromium. It exercises Araz login, server-side
+Business authorization, secure session cookies and logout, as well as the
+Identity login and registration flows. It does not send real SMS, change
+Development data, or satisfy Identity's private-host/public-release gates.
+The separate Identity B3 recovery acceptance is Linux-only because of its
+private operator socket; run the shared `test-bff-recovery` command only in
+that supported test environment.
+
+The shared design snapshot is generated from
+`SmartCorePlatform/packages/design/smartcore.css`:
+
+```powershell
+Set-Location ..\SmartCorePlatform
+node .\tools\sync-design.mjs --araz ..\arazgoldgalery
+node .\tools\sync-design.mjs --araz ..\arazgoldgalery --check
+```
+
+Do not hand-edit `public/smartcore.css`, its font files, or
+`public/design-manifest.json`; brand styling belongs in `public/styles.css`.

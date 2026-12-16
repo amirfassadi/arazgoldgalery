@@ -1,9 +1,5 @@
 node_modules/
-.next/
-out/
-coverage/
-*.tsbuildinfo
 .env
-.env.*
-!.env.example
-.DS_Store
+.env.local
+playwright-report/
+test-results/
