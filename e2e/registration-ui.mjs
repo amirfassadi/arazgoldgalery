@@ -46,7 +46,9 @@ async function fixture({ enabled = true, invite = false, handler, mobile = false
     } else if (path === "/bff/csrf") payload = { requestToken: "t".repeat(43) };
     else if (path === "/bff/me") { status = 401; payload = { code: "UNAUTHORIZED" }; }
     else if (path === "/bff/login") payload = { person: { displayName: "آزمون" } };
-    else if (path === "/bff/register") {
+    else if (path === "/bff/register" && !/^[A-Za-z0-9_.-]{3,32}$/.test(body.username ?? "")) {
+      status = 400; payload = { code: "VALIDATION_FAILED" };
+    } else if (path === "/bff/register") {
       status = 202;
       // Zero is a fixture-only cooldown so resend can be checked without a one-minute wait.
       payload = { status: "AwaitingVerification", expiresAt: new Date(Date.now() + 60_000).toISOString(), resendAfterSeconds: 0 };
@@ -60,6 +62,10 @@ async function fixture({ enabled = true, invite = false, handler, mobile = false
   });
   await page.goto(origin + (invite ? `/#invite=${token}` : "/"), { waitUntil: "networkidle" });
   async function start() {
+    if (!mobile) {
+      const username = page.locator("#registration-username");
+      if (await username.inputValue() === "") await username.fill("araz.user-1");
+    }
     await page.locator("#registration-display-name").fill("آزمون آراز");
     await page.locator("#registration-mobile").fill(mobile ? "+989121234567" : "fixture@example.test");
     await page.locator("#registration-password").fill(password);
@@ -77,7 +83,7 @@ try {
   browser = await chromium.launch({ headless: true,
     ...(process.env.SMARTCORE_BROWSER_EXECUTABLE ? { executablePath: process.env.SMARTCORE_BROWSER_EXECUTABLE } : {}) });
 
-  // Email + optional username, explicit login, invitation remains in memory without browser storage.
+  // Email + username, explicit login, invitation remains in memory without browser storage.
   {
     const f = await fixture({ invite: true });
     await f.page.locator("#registration-username").fill("araz.user-1");
@@ -104,17 +110,22 @@ try {
     await f.close();
   }
 
-  // Standalone mobile registration; username remains optional, validation matches BFF limits.
+  // Standalone mobile registration; username is required, validation matches BFF limits.
   {
     const f = await fixture({ mobile: true });
     assert.equal(await f.page.locator("#registration-panel").isVisible(), true);
     assert.equal(await f.page.locator("#registration-password").getAttribute("minlength"), "15");
     assert.equal(await f.page.locator("#registration-display-name").getAttribute("maxlength"), "100");
+    // A blank username must be stopped in the browser: the BFF contract rejects such a request.
+    await f.start();
+    assert.equal(await f.page.locator("#registration-username").evaluate(input => input.validity.valueMissing), true);
+    assert.equal(f.calls.some(call => call.path === "/bff/register"), false);
+    await f.page.locator("#registration-username").fill("araz.user-2");
     await f.start();
     await f.page.locator("#registration-verification-form").waitFor({ state: "visible" });
     const start = f.calls.find(call => call.path === "/bff/register").body;
     assert.equal(start.mobile, "+989121234567");
-    assert.equal(Object.hasOwn(start, "username"), false);
+    assert.equal(start.username, "araz.user-2");
     assert.equal(Object.hasOwn(start, "email"), false);
     await f.close();
   }

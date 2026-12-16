@@ -279,9 +279,18 @@ try {
 
   stage = "register new invitee through the Identity BFF";
   await newUserPage.locator("#registration-display-name").fill(fixture.invitees.newUser.displayName);
+  await newUserPage.locator("#registration-username")
+    .fill(`invitee-${fixture.invitees.newUser.mobile.slice(-9)}`);
   await newUserPage.locator("#registration-mobile").fill(fixture.invitees.newUser.mobile);
   await newUserPage.locator("#registration-password").fill(fixture.invitees.newUser.password);
-  await newUserPage.locator("#registration-submit").click();
+  // Report only the HTTP status and safe error code, never the request or response body.
+  const [started] = await Promise.all([
+    newUserPage.waitForResponse((response) => new URL(response.url()).pathname === "/bff/register"),
+    newUserPage.locator("#registration-submit").click(),
+  ]);
+  const startCode = started.status() === 202 ? "" : (await started.json().catch(() => ({}))).code;
+  assert.equal(started.status(), 202, `Registration start returned HTTP ${started.status()} ${
+    /^[A-Z_]{1,64}$/.test(startCode) ? startCode : "UNKNOWN"}`);
   await newUserPage.locator("#registration-verification-form").waitFor({ state: "visible" });
   const { code, registrationFixture: inspectRegistration } =
     await registrationCode(fixture.invitees.newUser.mobile);
@@ -366,7 +375,8 @@ try {
     ? "ARAZ INVITATION CHROMIUM PASS: owner-only issue, foreign-Business and forged-actor rejection, contact-bound acceptance, idempotent retry, pending access denial, self-approval denial, audited approval/rejection routes, relationship status refresh, revocation and invalid-session rejection.\n"
     : "ARAZ INVITATION CHROMIUM PASS: owner-only issue, foreign-Business and forged-actor rejection, contact-bound acceptance, idempotent retry, pending access denial, self-approval denial, revocation and invalid-session rejection. Approval/rejection require the isolated Growth receiver.\n");
 } catch (error) {
-  process.stderr.write(`ARAZ INVITATION CHROMIUM FAIL at ${stage}: ${error?.name ?? "unknown error"}\n`);
+  const detail = error?.message?.startsWith("Registration start returned HTTP ") ? ` (${error.message})` : "";
+  process.stderr.write(`ARAZ INVITATION CHROMIUM FAIL at ${stage}: ${error?.name ?? "unknown error"}${detail}\n`);
   process.exitCode = 1;
 } finally {
   for (const context of contexts) await context.close();

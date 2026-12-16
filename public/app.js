@@ -767,7 +767,7 @@ registrationForm.addEventListener("submit", async (event) => {
     const body = {
       flowId: registrationFlowId,
       ...(contact.includes("@") ? { email: contact } : { mobile: contact }),
-      ...(username ? { username } : {}),
+      username,
       password: document.querySelector("#registration-password").value,
       displayName: document.querySelector("#registration-display-name").value.trim(),
     };
