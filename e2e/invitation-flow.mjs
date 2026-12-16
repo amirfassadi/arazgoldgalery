@@ -341,6 +341,7 @@ try {
   const revokedToken = new URL(revokedLink).hash.slice("#invite=".length);
   assert.equal(await revokedPage.evaluate(() => location.hash), "");
   await revokedPage.locator("#registration-display-name").fill("Revoked invitation fixture");
+  await revokedPage.locator("#registration-username").fill(`revoked-${revokedMobile.slice(-9)}`);
   await revokedPage.locator("#registration-mobile").fill(revokedMobile);
   await revokedPage.locator("#registration-password").fill(revokedPassword);
   await revokedPage.locator("#registration-submit").click();
