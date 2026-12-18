@@ -16,8 +16,8 @@ const nextConfig: NextConfig = {
       throw new Error('ARAZ_BFF_ORIGIN must use http or https.');
     }
     return [{
-      source: '/bff/public/pieces/:businessId/:code',
-      destination: `${origin}/bff/public/pieces/:businessId/:code`,
+      source: '/bff/:path*',
+      destination: `${origin}/bff/:path*`,
     }];
   },
   async headers() {

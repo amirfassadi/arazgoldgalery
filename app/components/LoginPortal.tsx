@@ -217,6 +217,7 @@ export default function LoginPortal() {
                 <p>در شاخه‌های مرجع بررسی‌شده، مسیر مرورگر BFF و قرارداد فهرست یا خواندن کسب‌وکار مجاز موجود نبود. برای حفظ مرز امنیتی، این صفحه هیچ API داخلی Business را از مرورگر صدا نمی‌زند.</p>
                 <div className="business-note"><span aria-hidden="true">↗</span> نمایش پس از ارائه قرارداد BFF و پاسخ مجاز سمت سرور فعال می‌شود.</div>
               </section>
+              <Link className="secondary-button" href="/owner">پنل ثبت قطعه و نرخ SELL</Link>
               <button className="secondary-button logout-button" type="button" onClick={() => void signOut()} disabled={busy}>{busy ? 'در حال خروج…' : 'خروج از حساب'}<span aria-hidden="true">↗</span></button>
             </div>
           ) : view === 'anonymous' ? (
