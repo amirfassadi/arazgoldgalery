@@ -1,8 +1,8 @@
 'use client';
 
 import {useEffect, useState} from 'react';
-import {useParams} from 'next/navigation';
-import Link from 'next/link';
+import {useParams, useRouter} from 'next/navigation';
+import GoogleTopBar from '@/app/components/GoogleTopBar';
 import {
   fetchPublicPiecePrice,
   PublicPriceError,
@@ -37,6 +37,7 @@ function formatNumber(value: string): string {
 
 export default function PublicPiecePricePage() {
   const params = useParams<{businessId: string; code: string}>();
+  const router = useRouter();
   const businessId = params?.businessId ?? '';
   const code = params?.code ?? '';
 
@@ -73,20 +74,11 @@ export default function PublicPiecePricePage() {
       <a className="skip-link" href="#main-content">
         رفتن به محتوای اصلی
       </a>
-      <header className="topbar">
-        <Link href="/" className="brand" aria-label="آراز گلد گالری">
-          <span className="brand-mark" aria-hidden="true">
-            <span>آ</span>
-          </span>
-          <span className="brand-copy">
-            <strong>آراز گلد گالری</strong>
-            <small>ARAZ GOLD GALLERY</small>
-          </span>
-        </Link>
-        <Link className="preview-link" href="/preview">
-          پیش‌نمایش طراحی <span aria-hidden="true">↗</span>
-        </Link>
-      </header>
+      <GoogleTopBar
+        onNavigateStorefront={() => router.push(`/pieces/${businessId}/${code}`)}
+        onNavigatePreview={() => router.push('/preview')}
+        onPrimaryAction={() => router.push('/preview')}
+      />
 
       <div id="main-content" className="auth-layout" tabIndex={-1}>
         <section className="form-panel" aria-label="قیمت عمومی قطعه" aria-busy={view === 'loading'}>

@@ -1,3 +1,20 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Vazirmatn", "Noto Naskh Arabic", serif;
+  --font-sans: "Vazirmatn", system-ui, sans-serif;
+  --color-canvas: #FAF8F5;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F3EFE8;
+  --color-ink: #171412;
+  --color-ink-muted: #5C5349;
+  --color-ink-subtle: #84796D;
+  --color-gold: #9A7424;
+  --color-gold-hover: #7D5C18;
+  --color-gold-soft: #F7F1E3;
+  --color-border: #E6DFD3;
+}
+
 @font-face {
   font-family: "Vazirmatn";
   src: url("/fonts/vazirmatn-arabic.woff2") format("woff2");
