@@ -3,6 +3,7 @@
 import {useEffect, useState} from 'react';
 import {useParams, useRouter} from 'next/navigation';
 import GoogleTopBar from '@/app/components/GoogleTopBar';
+import GooglePublicPieceDetail from '@/app/components/GooglePublicPieceDetail';
 import {
   fetchPublicPiecePrice,
   PublicPriceError,
@@ -24,16 +25,6 @@ const reasonText: Record<string, string> = {
   NOT_FOUND: 'قطعه یا کسب‌وکار یافت نشد.',
   BFF_UNAVAILABLE: 'ارتباط با سرویس قیمت برقرار نشد.',
 };
-
-function describeError(code: string): string {
-  return reasonText[code] ?? 'خطای پیش‌بینی‌نشده‌ای رخ داد.';
-}
-
-function formatNumber(value: string): string {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return value;
-  return num.toLocaleString('fa-IR');
-}
 
 export default function PublicPiecePricePage() {
   const params = useParams<{businessId: string; code: string}>();
@@ -59,9 +50,7 @@ export default function PublicPiecePricePage() {
       })
       .catch((failure: unknown) => {
         if (cancelled) return;
-        const code =
-          failure instanceof PublicPriceError ? failure.code : 'BFF_UNAVAILABLE';
-        setError(code);
+        setError(failure instanceof PublicPriceError ? failure.code : 'BFF_UNAVAILABLE');
         setView('error');
       });
     return () => {
@@ -70,94 +59,32 @@ export default function PublicPiecePricePage() {
   }, [businessId, code]);
 
   return (
-    <main className="site-shell">
-      <a className="skip-link" href="#main-content">
-        رفتن به محتوای اصلی
-      </a>
+    <main className="min-h-screen bg-canvas text-ink">
+      <a className="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
       <GoogleTopBar
         onNavigateStorefront={() => router.push(`/pieces/${businessId}/${code}`)}
         onNavigatePreview={() => router.push('/preview')}
         onPrimaryAction={() => router.push('/preview')}
       />
-
-      <div id="main-content" className="auth-layout" tabIndex={-1}>
-        <section className="form-panel" aria-label="قیمت عمومی قطعه" aria-busy={view === 'loading'}>
-          <div className="section-kicker">
-            <span className="kicker-dot" /> قیمت عمومی{' '}
-            <span className="kicker-number">ARAZ-03</span>
+      <div id="main-content" tabIndex={-1}>
+        {view === 'loading' && (
+          <div className="max-w-7xl mx-auto px-4 py-24 flex flex-col items-center gap-4" role="status" aria-live="polite">
+            <span className="spinner" aria-hidden="true" />
+            در حال دریافت اطلاعات قطعه و قیمت سرور…
           </div>
-
-          {view === 'loading' && (
-            <div className="loading-card" role="status">
-              <span className="spinner" aria-hidden="true" />
-              در حال دریافت قیمت قطعه…
+        )}
+        {view === 'error' && (
+          <div className="max-w-3xl mx-auto px-4 py-16" role="alert">
+            <div className="border border-red-300 bg-red-50 rounded-xl p-6 text-red-950">
+              <h1 className="text-xl font-bold">قیمت در دسترس نیست</h1>
+              <p className="text-sm mt-2">{reasonText[error] ?? 'خطای پیش‌بینی‌نشده‌ای رخ داد.'}</p>
             </div>
-          )}
-
-          {view === 'error' && (
-            <div className="error-state">
-              <span className="error-mark" aria-hidden="true">!</span>
-              <div className="form-heading">
-                <p className="overline">وضعیت سرویس</p>
-                <h2>قیمت در دسترس نیست</h2>
-                <p>{describeError(error)}</p>
-              </div>
-            </div>
-          )}
-
-          {view === 'loaded' && data && (
-            <div className="account-view">
-              <div className="form-heading">
-                <p className="overline">قطعه منتشرشده</p>
-                <h2>{data.piece.title}</h2>
-                <p>کد قطعه: {data.piece.code}</p>
-              </div>
-
-              <div className="profile-card">
-                <div>
-                  <strong>{data.piece.karatLabel}</strong>
-                  <span>عیار {data.piece.karatLabel}</span>
-                </div>
-                <span className="verified-pill">
-                  <i /> وزن: {formatNumber(data.piece.weightGrams)} گرم
-                </span>
-              </div>
-
-              {data.status === 'VALID' && data.price ? (
-                <section className="business-unavailable" aria-labelledby="price-title">
-                  <div className="business-card-head">
-                    <span className="mini-gem" aria-hidden="true">◇</span>
-                    <span className="label-chip">قیمت نهایی</span>
-                  </div>
-                  <h3 id="price-title">قیمت فروش</h3>
-                  <p>
-                    {formatNumber(data.price.amountIrr)} ریال ({formatNumber(data.price.amountToman)}{' '}
-                    تومان)
-                  </p>
-                  <div className="business-note">
-                    <span aria-hidden="true">↗</span> قیمت از سرور دریافت شد و هیچ محاسبه‌ای در مرورگر انجام نمی‌شود. اعتبار تا{' '}
-                    {new Date(data.price.validUntil).toLocaleString('fa-IR')}.
-                  </div>
-                </section>
-              ) : (
-                <section className="business-unavailable" aria-labelledby="unavailable-title">
-                  <div className="business-card-head">
-                    <span className="mini-gem" aria-hidden="true">◇</span>
-                    <span className="label-chip">ناموجود</span>
-                  </div>
-                  <h3 id="unavailable-title">قیمت در دسترس نیست</h3>
-                  <p>{describeError(data.reason ?? 'BFF_UNAVAILABLE')}</p>
-                </section>
-              )}
-            </div>
-          )}
-        </section>
+          </div>
+        )}
+        {view === 'loaded' && data && (
+          <GooglePublicPieceDetail data={data} onBack={() => router.push('/preview')} />
+        )}
       </div>
-
-      <footer className="site-footer">
-        <span>آراز گلد گالری</span>
-        <span>قیمت عمومی قطعات منتشرشده</span>
-      </footer>
     </main>
   );
 }
