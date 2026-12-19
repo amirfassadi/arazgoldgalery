@@ -228,7 +228,7 @@ export default function LoginPortal() {
                 <label className="field-label" htmlFor="mobile">شماره موبایل</label>
                 <div className={`input-wrap ${phoneInvalid ? 'is-invalid' : ''}`}>
                   <span className="field-icon" aria-hidden="true">⌕</span>
-                  <input id="mobile" name="mobile" type="tel" inputMode="tel" dir="ltr" autoComplete="tel" autoCapitalize="none" spellCheck={false} placeholder="۰۹۱۲ ۱۲۳ ۴۵۶۷" required minLength={7} maxLength={32} pattern="[+0-9۰-۹٠-٩ ()-]+" aria-invalid={phoneInvalid} aria-describedby={error ? 'mobile-hint login-error' : 'mobile-hint'} disabled={!bffEnabled || busy} />
+                  <input id="mobile" name="mobile" type="tel" inputMode="tel" dir="ltr" autoComplete="tel" autoCapitalize="none" spellCheck={false} placeholder="۰۹۱۲ ۱۲۳ ۴۵۶۷" required minLength={7} maxLength={32} pattern="[+0-9۰-۹٠-٩ \(\)\-]+" aria-invalid={phoneInvalid} aria-describedby={error ? 'mobile-hint login-error' : 'mobile-hint'} disabled={!bffEnabled || busy} />
                 </div>
                 <p id="mobile-hint" className="field-hint">شماره‌ای را وارد کنید که برای حساب شما ثبت شده است.</p>
                 <label className="field-label password-label" htmlFor="password">رمز عبور</label>

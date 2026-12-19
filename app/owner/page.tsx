@@ -207,7 +207,7 @@ export default function OwnerPage() {
           <label>شناسه کسب‌وکار<input name="businessId" required className="block border p-2 w-full" dir="ltr" /></label>
           <label>کد آیتم<input name="itemCode" defaultValue="gold-18" required className="block border p-2 w-full" dir="ltr" /></label>
           <label>مبلغ IRR<input name="amountIrr" required pattern="[0-9]+" inputMode="numeric" className="block border p-2 w-full" dir="ltr" /></label>
-          <label>اعتبار تا (ISO 8601، از زمان سرور)<input name="validUntil" required pattern=".+(Z|[+-][0-9]{2}:[0-9]{2})" placeholder="2026-12-18T10:04:47Z" className="block border p-2 w-full" dir="ltr" /></label>
+          <label>اعتبار تا (ISO 8601، از زمان سرور)<input name="validUntil" required pattern=".+(Z|[+\-][0-9]{2}:[0-9]{2})" placeholder="2026-12-18T10:04:47Z" className="block border p-2 w-full" dir="ltr" /></label>
           <button type="submit" className="submit-button" disabled={state === 'working'}>پیش‌نمایش و انتشار SELL</button>
           {rateResult !== null && <pre className="text-xs overflow-auto" dir="ltr">{JSON.stringify(rateResult, null, 2)}</pre>}
           {currentResult !== null && <pre className="text-xs overflow-auto" dir="ltr">{JSON.stringify(currentResult, null, 2)}</pre>}
