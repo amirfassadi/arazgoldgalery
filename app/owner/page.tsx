@@ -35,28 +35,24 @@ export default function OwnerPage() {
     finenessPerThousand: string,
   ) {
     try {
-      await ownerPost('/bff/business/catalog-items/read', {businessId, itemId: itemCode});
-      return;
+      await ownerPost('/bff/business/catalog-items/create', {
+        businessId,
+        item: {
+          itemType: 'GOLD',
+          code: itemCode,
+          unit: 'g',
+          quantityStep: '0.001',
+          karatLabel,
+          finenessPerThousand,
+        },
+      }, true);
     } catch (error) {
-      if (
-        !(error instanceof OwnerBffError)
-        || (error.status !== 404 && error.code !== 'NOT_FOUND')
-      ) {
+      // The BFF has no catalog-items/read-by-code route. An ITEM_CODE_CONFLICT
+      // is its confirmation that this business already has the requested code.
+      if (!(error instanceof OwnerBffError) || error.code !== 'ITEM_CODE_CONFLICT') {
         throw error;
       }
     }
-
-    await ownerPost('/bff/business/catalog-items/create', {
-      businessId,
-      item: {
-        itemType: 'GOLD',
-        code: itemCode,
-        unit: 'g',
-        quantityStep: '0.001',
-        karatLabel,
-        finenessPerThousand,
-      },
-    }, true);
   }
 
   async function registerPiece(event: FormEvent<HTMLFormElement>) {
@@ -124,7 +120,7 @@ export default function OwnerPage() {
         businessId,
         itemCode,
         side: 'SELL',
-      }, true));
+      }));
       setState('ready');
     } catch (error) {
       setMessage(error instanceof OwnerBffError ? `${error.code} (${error.status})` : 'BFF_UNAVAILABLE');
@@ -149,7 +145,7 @@ export default function OwnerPage() {
         side: 'SELL',
         amountIrr,
         validUntil,
-      }, true);
+      });
       const published = await ownerPost('/bff/business/manual-rates/publish', {
         businessId,
         itemCode,
