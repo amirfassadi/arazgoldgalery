@@ -61,6 +61,7 @@ async function fixture({ enabled = true, invite = false, handler, mobile = false
   await page.goto(origin + (invite ? `/#invite=${token}` : "/"), { waitUntil: "networkidle" });
   async function start() {
     await page.locator("#registration-display-name").fill("آزمون آراز");
+    if (!(await page.locator("#registration-username").inputValue())) await page.locator("#registration-username").fill("fixture.user-1");
     await page.locator("#registration-mobile").fill(mobile ? "+989121234567" : "fixture@example.test");
     await page.locator("#registration-password").fill(password);
     await page.locator("#registration-submit").click();
@@ -104,7 +105,7 @@ try {
     await f.close();
   }
 
-  // Standalone mobile registration; username remains optional, validation matches BFF limits.
+  // Standalone mobile registration; username is required, validation matches BFF limits.
   {
     const f = await fixture({ mobile: true });
     assert.equal(await f.page.locator("#registration-panel").isVisible(), true);
@@ -114,7 +115,7 @@ try {
     await f.page.locator("#registration-verification-form").waitFor({ state: "visible" });
     const start = f.calls.find(call => call.path === "/bff/register").body;
     assert.equal(start.mobile, "+989121234567");
-    assert.equal(Object.hasOwn(start, "username"), false);
+    assert.equal(start.username, "fixture.user-1");
     assert.equal(Object.hasOwn(start, "email"), false);
     await f.close();
   }
