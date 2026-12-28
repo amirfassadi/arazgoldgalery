@@ -70,9 +70,9 @@
         <form id="registration-form" novalidate>
           <label for="registration-display-name">نام نمایشی</label>
           <input id="registration-display-name" maxlength="100" autocomplete="name" required>
-          <label for="registration-username">نام کاربری (اختیاری)</label>
+          <label for="registration-username">نام کاربری</label>
           <input id="registration-username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]+"
-            autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr">
+            autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" required>
           <label for="registration-mobile">ایمیل یا شماره موبایل</label>
           <input id="registration-mobile" type="text" maxlength="254" autocomplete="username"
             autocapitalize="none" spellcheck="false" dir="ltr" required>
@@ -368,6 +368,15 @@
             <input id="purchase-document-reference" maxlength="64" required autocomplete="off">
             <label for="purchase-document-source">مبدأ خرید</label>
             <input id="purchase-document-source" maxlength="200" required autocomplete="off">
+            <label for="purchase-document-seller-type">نوع فروشنده (برای سند خرید اجباری)</label>
+            <select id="purchase-document-seller-type">
+              <option value="PERSON">شخص</option>
+              <option value="COMPANY">شرکت</option>
+            </select>
+            <label for="purchase-document-seller-id">شناسهٔ فروشنده (UUID؛ برای سند خرید اجباری)</label>
+            <input id="purchase-document-seller-id" dir="ltr" maxlength="36" autocomplete="off">
+            <label for="purchase-document-seller-name">نام نمایشی فروشنده</label>
+            <input id="purchase-document-seller-name" maxlength="200" autocomplete="off">
             <label for="purchase-document-date">تاریخ خرید</label>
             <input id="purchase-document-date" type="date" required>
             <label for="purchase-document-item-code">کد کالای مرجع</label>
@@ -382,6 +391,8 @@
             <input id="purchase-document-reference-code" maxlength="64" autocomplete="off">
             <label for="purchase-document-quantity">مقدار بر حسب واحد کالا</label>
             <input id="purchase-document-quantity" inputmode="decimal" required>
+            <label for="purchase-document-actual-weight">وزن واقعی (گرم؛ برای طلا و نقره اجباری)</label>
+            <input id="purchase-document-actual-weight" inputmode="decimal" autocomplete="off">
             <label for="purchase-document-basis">مبنای قیمت خرید</label>
             <select id="purchase-document-basis" required>
               <option value="TOTAL_AMOUNT">مبلغ کل سند</option>
@@ -413,9 +424,82 @@
               <div><dt>مبلغ کل</dt><dd id="purchase-document-detail-total"></dd></div>
               <div><dt>قیمت واحد</dt><dd id="purchase-document-detail-unit"></dd></div>
               <div><dt>تاریخ ثبت</dt><dd id="purchase-document-detail-created"></dd></div>
+              <div><dt>فروشنده</dt><dd id="purchase-document-detail-seller"></dd></div>
+              <div><dt>وزن واقعی</dt><dd id="purchase-document-detail-weight"></dd></div>
+              <div><dt>شناسهٔ کالا</dt><dd id="purchase-document-detail-item-id" dir="ltr"></dd></div>
               <div><dt>شناسهٔ سند</dt><dd id="purchase-document-detail-id" dir="ltr"></dd></div>
             </dl>
+            <div class="section-heading">
+              <h4>دریافت فیزیکی از این سند</h4>
+              <button id="purchase-receipt-create-button" class="primary" type="button">ثبت دریافت فیزیکی</button>
+            </div>
+            <p class="hint">دریافت فیزیکی فقط موجودی ایجاد می‌کند و پرداخت یا تعهد مالی نمی‌سازد. برای هر سند فقط یک دریافت پذیرفته می‌شود.</p>
+            <p id="purchase-receipt-status" class="hint" role="status" aria-live="polite"></p>
           </section>
+        </section>
+        <section id="finance-panel" class="panel" aria-labelledby="finance-title" hidden>
+          <h3 id="finance-title">پرداخت خرید و گردش طرف‌حساب</h3>
+          <p class="hint">پرداخت خروجی باید به تعهد همان سند خرید و فروشندهٔ همان سند وصل باشد. پرداخت پس از ثبت تا تأیید مدیر در دفتر اثر ندارد و تأیید با منبع یا فروشندهٔ متفاوت رد می‌شود.</p>
+          <div class="section-heading"><h4>طرف‌حساب</h4></div>
+          <label for="finance-party-type">نوع طرف‌حساب</label>
+          <select id="finance-party-type">
+            <option value="PERSON">شخص</option>
+            <option value="COMPANY">شرکت</option>
+          </select>
+          <label for="finance-party-id">شناسهٔ طرف‌حساب (UUID)</label>
+          <input id="finance-party-id" dir="ltr" maxlength="36" autocomplete="off">
+          <label for="finance-party-name">نام نمایشی طرف‌حساب</label>
+          <input id="finance-party-name" maxlength="200" autocomplete="off">
+          <label for="finance-currency">ارز نمایش</label>
+          <select id="finance-currency">
+            <option value="IRR">ریال</option>
+            <option value="TOMAN">تومان</option>
+          </select>
+          <button id="finance-balance-button" class="secondary" type="button">خواندن مانده طرف‌حساب</button>
+          <button id="finance-ledger-button" class="secondary" type="button">خواندن گردش طرف‌حساب</button>
+          <p id="finance-balance-status" class="hint" role="status" aria-live="polite"></p>
+          <p id="finance-balance-value" class="hint" dir="ltr"></p>
+          <ul id="finance-ledger" class="business-list" aria-label="گردش طرف‌حساب"></ul>
+
+          <div class="section-heading"><h4>تعهد خرید</h4></div>
+          <label for="finance-document-id">شناسهٔ سند خرید (UUID)</label>
+          <input id="finance-document-id" dir="ltr" maxlength="36" autocomplete="off">
+          <label for="finance-obligation-amount">مبلغ تعهد (عدد صحیح در ارز انتخاب‌شده)</label>
+          <input id="finance-obligation-amount" inputmode="numeric" autocomplete="off">
+          <label for="finance-obligation-reason">دلیل ثبت تعهد</label>
+          <input id="finance-obligation-reason" maxlength="500" value="تعهد خرید سند خرید">
+          <button id="finance-obligation-create-button" class="secondary" type="button">ثبت تعهد خرید در دفتر</button>
+          <button id="finance-obligations-list-button" class="secondary" type="button">خواندن تعهدها</button>
+          <p id="finance-obligation-status" class="hint" role="status" aria-live="polite"></p>
+          <ul id="finance-obligations" class="business-list" aria-label="تعهدهای طرف‌حساب"></ul>
+
+          <div class="section-heading"><h4>ثبت و تصمیم پرداخت</h4></div>
+          <label for="finance-payment-direction">جهت پرداخت</label>
+          <select id="finance-payment-direction">
+            <option value="OUTGOING">خروجی (پرداخت به فروشنده)</option>
+            <option value="INCOMING">ورودی (وصول از مشتری)</option>
+          </select>
+          <label for="finance-obligation-id">شناسهٔ تعهد برای تخصیص (UUID)</label>
+          <input id="finance-obligation-id" dir="ltr" maxlength="36" autocomplete="off">
+          <label for="finance-payment-amount">مبلغ پرداخت (عدد صحیح)</label>
+          <input id="finance-payment-amount" inputmode="numeric" autocomplete="off">
+          <label for="finance-allocation-amount">مبلغ تخصیص (عدد صحیح)</label>
+          <input id="finance-allocation-amount" inputmode="numeric" autocomplete="off">
+          <label for="finance-receipt-reference">شمارهٔ رسید یا پیگیری (اختیاری)</label>
+          <input id="finance-receipt-reference" maxlength="200" autocomplete="off">
+          <label for="finance-payment-reason">دلیل پرداخت</label>
+          <input id="finance-payment-reason" maxlength="500" value="پرداخت خرید">
+          <button id="finance-payment-create-button" class="primary" type="button">ثبت پرداخت</button>
+          <p id="finance-payment-status" class="hint" role="status" aria-live="polite"></p>
+          <button id="finance-payments-list-button" class="secondary" type="button">خواندن پرداخت‌ها</button>
+          <ul id="finance-payments" class="business-list" aria-label="پرداخت‌های ثبت‌شده"></ul>
+          <label for="finance-payment-id">شناسهٔ پرداخت برای تأیید یا رد (UUID)</label>
+          <input id="finance-payment-id" dir="ltr" maxlength="36" autocomplete="off">
+          <label for="finance-decision-reason">دلیل تصمیم (برای رد اجباری)</label>
+          <input id="finance-decision-reason" maxlength="500" autocomplete="off">
+          <button id="finance-payment-confirm-button" class="secondary" type="button">تأیید پرداخت</button>
+          <button id="finance-payment-reject-button" class="secondary" type="button">رد پرداخت</button>
+          <p id="finance-decision-status" class="hint" role="status" aria-live="polite"></p>
         </section>
       </section>
     </main>

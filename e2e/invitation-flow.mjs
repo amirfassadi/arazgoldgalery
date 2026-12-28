@@ -279,6 +279,7 @@ try {
 
   stage = "register new invitee through the Identity BFF";
   await newUserPage.locator("#registration-display-name").fill(fixture.invitees.newUser.displayName);
+  await newUserPage.locator("#registration-username").fill(`invitee${Date.now()}`);
   await newUserPage.locator("#registration-mobile").fill(fixture.invitees.newUser.mobile);
   await newUserPage.locator("#registration-password").fill(fixture.invitees.newUser.password);
   await newUserPage.locator("#registration-submit").click();
@@ -332,6 +333,7 @@ try {
   const revokedToken = new URL(revokedLink).hash.slice("#invite=".length);
   assert.equal(await revokedPage.evaluate(() => location.hash), "");
   await revokedPage.locator("#registration-display-name").fill("Revoked invitation fixture");
+  await revokedPage.locator("#registration-username").fill(`revoked${Date.now()}`);
   await revokedPage.locator("#registration-mobile").fill(revokedMobile);
   await revokedPage.locator("#registration-password").fill(revokedPassword);
   await revokedPage.locator("#registration-submit").click();

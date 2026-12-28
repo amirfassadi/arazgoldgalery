@@ -56,6 +56,7 @@ const refreshIntroductionsButton = document.querySelector("#refresh-introduction
 let requestToken;
 let csrfInFlight;
 let currentBusinessId;
+let currentBusinessIsOwner = false;
 let currentBusinessCapabilities = [];
 let pendingCapabilityRequest;
 let invitationToken;
@@ -130,6 +131,35 @@ function messageFor(code) {
   if (code === "AUTHORIZATION_UNAVAILABLE") return "سرویس مجوز در دسترس نیست؛ وضعیت تغییر نکرد.";
   if (code === "INVALID_REQUEST") return "ورودی معتبر نیست؛ فیلدها را بررسی کنید.";
   if (code === "INVALID_INVITATION") return "دعوت معتبر نیست، منقضی شده یا پیش‌تر استفاده شده است.";
+  if (code === "SELLER_REQUIRED") return "برای سند خرید، فروشنده را وارد کنید.";
+  if (code === "ACTUAL_WEIGHT_REQUIRED") return "برای کالای طلا یا نقره، وزن واقعی را وارد کنید.";
+  if (code === "ACTUAL_WEIGHT_MISMATCH" || code === "ACTUAL_WEIGHT_NOT_APPLICABLE")
+    return "وزن واقعی با نوع و مقدار کالا نمی‌خواند.";
+  if (code === "INVALID_SELLER") return "اطلاعات فروشنده معتبر نیست.";
+  if (code === "SELLER_ID_REQUIRED") return "شناسه و نام فروشنده را وارد کنید.";
+  if (code === "PURCHASE_DOCUMENT_ALREADY_RECEIVED")
+    return "برای این سند قبلاً دریافت فیزیکی ثبت شده است.";
+  if (code === "PURCHASE_RECEIPT_MISMATCH") return "مقدار دریافت با مقدار سند خرید یکسان نیست.";
+  if (code === "ALLOCATION_REQUIRED") return "پرداخت خروجی باید دست‌کم یک تخصیص به تعهد سند خرید داشته باشد.";
+  if (code === "ALLOCATION_EXCEEDS_PAYMENT") return "جمع تخصیص‌ها از مبلغ پرداخت بیشتر است.";
+  if (code === "ALLOCATION_EXCEEDS_OBLIGATION") return "مبلغ تخصیص از ماندهٔ تعهد بیشتر است.";
+  if (code === "ALLOCATION_MISMATCH") return "طرف‌حساب یا جهت تخصیص با تعهد نمی‌خواند.";
+  if (code === "PURCHASE_PAYMENT_SOURCE_MISMATCH")
+    return "تخصیص پرداخت به تعهد همین سند خرید متصل نیست.";
+  if (code === "PURCHASE_PAYMENT_PARTY_MISMATCH")
+    return "فروشندهٔ پرداخت با فروشندهٔ سند خرید یکسان نیست.";
+  if (code === "PAYMENT_ALREADY_RECORDED") return "این پرداخت قبلاً ثبت شده است.";
+  if (code === "PAYMENT_ALREADY_DECIDED") return "برای این پرداخت قبلاً تصمیم ثبت شده است.";
+  if (code === "OBLIGATION_ALREADY_RECORDED") return "برای این سند قبلاً تعهد مالی ثبت شده است.";
+  if (code === "OBLIGATION_OVER_CORRECTION" || code === "OBLIGATION_ALREADY_SETTLED")
+    return "تعهد تسویه شده یا مبلغ اصلاح بیش از ماندهٔ آن است.";
+  if (code === "INVALID_AMOUNT" || code === "INVALID_PARTY" || code === "INVALID_REASON"
+    || code === "INVALID_SOURCE" || code === "INVALID_CURRENCY" || code === "INVALID_DATE"
+    || code === "INVALID_PARTY_ID" || code === "INVALID_LIMIT" || code === "NON_WHOLE_TOMAN_AMOUNT")
+    return "ورودی مالی معتبر نیست؛ مبلغ، طرف‌حساب، ارز و دلیل را بررسی کنید.";
+  if (code === "FINANCE_UNAVAILABLE") return "سرویس مالی موقتاً در دسترس نیست.";
+  if (code === "INVENTORY_UNAVAILABLE") return "سرویس موجودی موقتاً در دسترس نیست.";
+  if (code === "COMMERCE_UNAVAILABLE") return "سرویس بازرگانی موقتاً در دسترس نیست.";
   return "درخواست انجام نشد؛ دوباره تلاش کنید.";
 }
 
@@ -162,9 +192,11 @@ async function loadPreviewCapabilities() {
     "inventoryWriteEnabled", "tradingEnabled", "businessCapabilityConfigurationEnabled",
     "businessCreationEnabled", "commerceCatalogEnabled",
   ];
+  for (const flag of ["purchaseDocumentsEnabled", "purchaseReceiptsEnabled", "financePaymentsEnabled", "counterpartyBalanceEnabled"]) {
+    if (typeof result[flag] === "boolean") requiredFlags.push(flag);
+  }
   if (requiredFlags.some((flag) => typeof result[flag] !== "boolean")) throw new Error("BFF_UNAVAILABLE");
   previewCapabilities = result;
-  document.querySelector("#preview-limits").hidden = !result.reviewerAccountsOnly;
 }
 
 async function post(path, body, extraHeaders = {}) {
@@ -238,8 +270,10 @@ function showLogin(text) {
   capabilityConfigurationPanel.hidden = true;
   commerceCatalogPanel.hidden = true;
   purchaseReferencePanel.hidden = true;
+  currentBusinessIsOwner = false;
   customerAdminPanel.hidden = true;
   purchaseDocumentPanel.hidden = true;
+  financePanel.hidden = true;
   manualRatePanel.hidden = true;
   catalogItems.replaceChildren();
   catalogStatus.textContent = "";
@@ -1169,11 +1203,13 @@ async function readBusiness(businessId) {
     }
     currentBusinessId = business.id;
     currentBusinessCapabilities = [...business.capabilities];
+    // The server includes organizationId only for an active owner of this Business.
+    currentBusinessIsOwner = Boolean(business.organizationId);
     commerceCatalogPanel.hidden = !previewCapabilities.commerceCatalogEnabled
       || !currentBusinessCapabilities.includes("COMMERCE");
     purchaseReferencePanel.hidden = commerceCatalogPanel.hidden;
-    customerAdminPanel.hidden = !previewCapabilities.businessCustomerAdminEnabled;
-    purchaseDocumentPanel.hidden = !previewCapabilities.purchaseDocumentsEnabled;
+    updateManagementPanelVisibility();
+    resetManagementPanels();
     manualRatePanel.hidden = !previewCapabilities.tradingEnabled
       || !currentBusinessCapabilities.includes("COMMERCE");
     resetManualRatePanel();
@@ -1226,12 +1262,15 @@ async function loadBusinesses() {
   if (businesses.length === 1) await readBusiness(businesses[0].id);
   else {
     currentBusinessId = undefined;
+    currentBusinessIsOwner = false;
+    resetManagementPanels();
     invitationManagementPanel.hidden = true;
     capabilityConfigurationPanel.hidden = true;
     commerceCatalogPanel.hidden = true;
     purchaseReferencePanel.hidden = true;
-  customerAdminPanel.hidden = true;
-  purchaseDocumentPanel.hidden = true;
+    customerAdminPanel.hidden = true;
+    purchaseDocumentPanel.hidden = true;
+    financePanel.hidden = true;
     resetPurchaseReferencePanel();
     catalogItems.replaceChildren();
     catalogStatus.textContent = "";
@@ -1269,8 +1308,7 @@ saveCapabilitiesButton.addEventListener("click", async () => {
     commerceCatalogPanel.hidden = !previewCapabilities.commerceCatalogEnabled
       || !currentBusinessCapabilities.includes("COMMERCE");
     purchaseReferencePanel.hidden = commerceCatalogPanel.hidden;
-    customerAdminPanel.hidden = !previewCapabilities.businessCustomerAdminEnabled;
-    purchaseDocumentPanel.hidden = !previewCapabilities.purchaseDocumentsEnabled;
+    updateManagementPanelVisibility();
     manualRatePanel.hidden = !previewCapabilities.tradingEnabled
       || !currentBusinessCapabilities.includes("COMMERCE");
     resetManualRatePanel();
@@ -1393,9 +1431,36 @@ const purchaseDocumentListState = document.querySelector("#purchase-document-lis
 const purchaseDocumentList = document.querySelector("#purchase-document-list");
 const purchaseDocumentDetail = document.querySelector("#purchase-document-detail");
 const purchaseDocumentDetailFields = document.querySelector("#purchase-document-detail-fields");
+const purchaseReceiptCreateButton = document.querySelector("#purchase-receipt-create-button");
+const purchaseReceiptStatus = document.querySelector("#purchase-receipt-status");
+const financePanel = document.querySelector("#finance-panel");
+const financePartyType = document.querySelector("#finance-party-type");
+const financePartyId = document.querySelector("#finance-party-id");
+const financePartyName = document.querySelector("#finance-party-name");
+const financeCurrency = document.querySelector("#finance-currency");
+const financeDocumentId = document.querySelector("#finance-document-id");
+const financeObligationAmount = document.querySelector("#finance-obligation-amount");
+const financeObligationReason = document.querySelector("#finance-obligation-reason");
+const financeObligationId = document.querySelector("#finance-obligation-id");
+const financePaymentDirection = document.querySelector("#finance-payment-direction");
+const financePaymentAmount = document.querySelector("#finance-payment-amount");
+const financeAllocationAmount = document.querySelector("#finance-allocation-amount");
+const financeReceiptReference = document.querySelector("#finance-receipt-reference");
+const financePaymentReason = document.querySelector("#finance-payment-reason");
+const financePaymentId = document.querySelector("#finance-payment-id");
+const financeDecisionReason = document.querySelector("#finance-decision-reason");
+const financeBalanceStatus = document.querySelector("#finance-balance-status");
+const financeBalanceValue = document.querySelector("#finance-balance-value");
+const financeLedger = document.querySelector("#finance-ledger");
+const financeObligationStatus = document.querySelector("#finance-obligation-status");
+const financeObligations = document.querySelector("#finance-obligations");
+const financePaymentStatus = document.querySelector("#finance-payment-status");
+const financePayments = document.querySelector("#finance-payments");
+const financeDecisionStatus = document.querySelector("#finance-decision-status");
 let selectedCustomerId;
 let pendingTradeAccess;
 let pendingPurchaseDocument;
+let lastPurchaseDocument;
 
 // Logout must not leave customer or purchase-document data in the DOM.
 function resetManagementPanels() {
@@ -1403,7 +1468,7 @@ function resetManagementPanels() {
   sectionText(customersState, "");
   customerDetail.hidden = true;
   customerDetailFields.hidden = true;
-  customerDetailFields.replaceChildren();
+  for (const value of customerDetailFields.querySelectorAll("dd")) value.textContent = "";
   customerIntroducerHistory.replaceChildren();
   customerAccessHistory.replaceChildren();
   sectionText(customerDetailState, "");
@@ -1416,10 +1481,15 @@ function resetManagementPanels() {
   sectionText(purchaseDocumentListState, "");
   purchaseDocumentDetail.hidden = true;
   purchaseDocumentDetailFields.hidden = true;
-  purchaseDocumentDetailFields.replaceChildren();
+  for (const value of purchaseDocumentDetailFields.querySelectorAll("dd")) value.textContent = "";
   purchaseDocumentForm.reset();
   sectionText(purchaseDocumentStatus, "");
+  sectionText(purchaseReceiptStatus, "");
   pendingPurchaseDocument = undefined;
+  lastPurchaseDocument = undefined;
+  for (const element of [financeLedger, financeObligations, financePayments]) element.replaceChildren();
+  for (const element of [financeBalanceStatus, financeObligationStatus, financePaymentStatus, financeDecisionStatus]) sectionText(element, "");
+  financeBalanceValue.textContent = "";
 }
 
 const momentFormat = new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" });
@@ -1468,8 +1538,15 @@ function managementError(error, element) {
   sectionText(element, messageFor(error.message), error.status === 403 ? "warning" : "error");
 }
 
+function updateManagementPanelVisibility() {
+  customerAdminPanel.hidden = !currentBusinessIsOwner || !previewCapabilities.businessCustomerAdminEnabled;
+  purchaseDocumentPanel.hidden = !currentBusinessIsOwner || !previewCapabilities.purchaseDocumentsEnabled;
+  financePanel.hidden = !currentBusinessIsOwner
+    || (!previewCapabilities.financePaymentsEnabled && !previewCapabilities.counterpartyBalanceEnabled);
+}
+
 function managementBusiness(element) {
-  if (!authenticated || !currentBusinessId) {
+  if (!authenticated || !currentBusinessId || !currentBusinessIsOwner) {
     sectionText(element, "برای این بخش یک فروشگاه مجاز را انتخاب کنید.");
     return false;
   }
@@ -1630,12 +1707,30 @@ function purchaseDocumentBody() {
   const referenceCode = document.querySelector("#purchase-document-reference-code").value.trim();
   const quantity = document.querySelector("#purchase-document-quantity").value.trim();
   const amount = document.querySelector("#purchase-document-amount").value.trim();
+  const documentType = document.querySelector("#purchase-document-type").value;
+  const sellerType = document.querySelector("#purchase-document-seller-type").value;
+  const sellerId = document.querySelector("#purchase-document-seller-id").value.trim();
+  const sellerName = document.querySelector("#purchase-document-seller-name").value.trim();
+  const actualWeightInput = document.querySelector("#purchase-document-actual-weight").value.trim();
   if (referenceType && !referenceCode) throw new Error("INVALID_REQUEST");
   if (!/^[0-9]+(\.[0-9]{1,6})?$/.test(quantity)) throw new Error("INVALID_QUANTITY");
   if (!/^[1-9][0-9]{0,17}$/.test(amount)) throw new Error("INVALID_CURRENCY_AMOUNT");
+  const hasSeller = sellerId.length > 0 || sellerName.length > 0;
+  let seller = null;
+  if (documentType === "PURCHASE" && !hasSeller) throw new Error("SELLER_REQUIRED");
+  if (hasSeller) {
+    if (!/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/.test(sellerId)
+      || sellerName.length < 2) throw new Error("SELLER_ID_REQUIRED");
+    seller = { type: sellerType, id: sellerId.toLowerCase(), displayName: sellerName };
+  }
+  let actualWeight = null;
+  if (actualWeightInput.length > 0) {
+    if (!/^[0-9]+(?:\.[0-9]{1,6})?$/.test(actualWeightInput) || /^0+(?:\.0+)?$/.test(actualWeightInput)) throw new Error("INVALID_QUANTITY");
+    actualWeight = actualWeightInput;
+  }
   return {
     businessId: currentBusinessId,
-    documentType: document.querySelector("#purchase-document-type").value,
+    documentType,
     documentReference: document.querySelector("#purchase-document-reference").value.trim(),
     sourceOrigin: document.querySelector("#purchase-document-source").value.trim(),
     purchaseDate: document.querySelector("#purchase-document-date").value,
@@ -1646,6 +1741,8 @@ function purchaseDocumentBody() {
     basis: { type: document.querySelector("#purchase-document-basis").value, amount },
     currency: document.querySelector("#purchase-document-currency").value,
     owner: { type: "BUSINESS", id: currentBusinessId },
+    seller,
+    actualWeight,
   };
 }
 
@@ -1683,6 +1780,7 @@ purchaseDocumentForm.addEventListener("submit", async (event) => {
     }
     pendingPurchaseDocument = undefined;
     const documentId = payload.document.documentId;
+    financeDocumentId.value = documentId;
     const persisted = await readPurchaseDocument(documentId);
     sectionText(purchaseDocumentStatus, payload.replayed
       ? `درخواست تکراری بود؛ سند ${persisted.documentReference} دوباره ساخته نشد.`
@@ -1718,12 +1816,27 @@ function renderPurchaseDocumentDetail(document_) {
   document.querySelector("#purchase-document-detail-link").textContent = document_.reference
     ? `${document_.reference.referenceType === "LOT" ? "محموله" : "قطعهٔ یکتا"} ${document_.reference.code}`
     : "سند مستقل (بدون اتصال به قطعه یا محموله)";
+  const totalAmountIrr = document_.cost?.totalAmountIrr ?? document_.totalAmountIrr;
+  const unitPriceNumerator = document_.cost?.unitPrice?.numeratorIrr ?? document_.unitPriceNumeratorIrr;
+  const unitPriceDenominator = document_.cost?.unitPrice?.denominatorIrr ?? document_.unitPriceDenominatorIrr;
   document.querySelector("#purchase-document-detail-total").textContent =
-    `${formatNumber(document_.totalAmountIrr)} ریال (${formatNumber(BigInt(document_.totalAmountIrr) / 10n)} تومان نمایشی)`;
+    totalAmountIrr == null ? "—"
+      : `${formatNumber(totalAmountIrr)} ریال (${formatNumber(BigInt(totalAmountIrr) / 10n)} تومان نمایشی)`;
   document.querySelector("#purchase-document-detail-unit").textContent =
-    `${formatNumber(document_.unitPriceNumeratorIrr)} / ${formatNumber(document_.unitPriceDenominatorIrr)} ریال به ازای هر ${unitLabel(document_.quantity?.unit)}`;
+    unitPriceNumerator == null || unitPriceDenominator == null ? "—"
+      : `${formatNumber(unitPriceNumerator)} / ${formatNumber(unitPriceDenominator)} ریال به ازای هر ${unitLabel(document_.quantity?.unit)}`;
   document.querySelector("#purchase-document-detail-created").textContent = formatMoment(document_.createdAt);
   document.querySelector("#purchase-document-detail-id").textContent = document_.documentId;
+  document.querySelector("#purchase-document-detail-seller").textContent = document_.seller
+    ? `${document_.seller.type === "COMPANY" ? "شرکت" : "شخص"} — ${document_.seller.displayName} (${document_.seller.id})`
+    : "ندارد";
+  document.querySelector("#purchase-document-detail-weight").textContent = document_.actualWeight?.value
+    ?? document_.actualWeight ?? "—";
+  document.querySelector("#purchase-document-detail-item-id").textContent = item.id ?? item.itemId ?? "—";
+  lastPurchaseDocument = document_;
+  financeDocumentId.value = document_.documentId;
+  sectionText(purchaseReceiptStatus, "");
+  purchaseReceiptCreateButton.hidden = !previewCapabilities.purchaseReceiptsEnabled;
   purchaseDocumentDetail.hidden = false;
   purchaseDocumentDetailFields.hidden = false;
 }
@@ -1744,7 +1857,8 @@ async function loadPurchaseDocuments() {
       const item = document.createElement("li");
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = `${document_.documentReference} — ${document_.item?.itemCode ?? document_.item?.code ?? "کالا"} — ${document_.quantity?.value ?? ""} ${unitLabel(document_.quantity?.unit)} — ${formatNumber(document_.totalAmountIrr)} ریال`;
+      const listTotalIrr = document_.cost?.totalAmountIrr ?? document_.totalAmountIrr;
+      button.textContent = `${document_.documentReference} — ${document_.item?.itemCode ?? document_.item?.code ?? "کالا"} — ${document_.quantity?.value ?? ""} ${unitLabel(document_.quantity?.unit)} — ${listTotalIrr == null ? "—" : `${formatNumber(listTotalIrr)} ریال`}`;
       button.addEventListener("click", async () => {
         try {
           await readPurchaseDocument(document_.documentId);
@@ -1759,6 +1873,260 @@ async function loadPurchaseDocuments() {
     managementError(error, purchaseDocumentListState);
   }
 }
+
+function financeParty() {
+  const partyType = financePartyType.value;
+  const partyId = financePartyId.value.trim();
+  const displayName = financePartyName.value.trim();
+  if (!/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/.test(partyId))
+    throw new Error("INVALID_PARTY_ID");
+  if (displayName.length < 1 || displayName.length > 200) throw new Error("INVALID_PARTY");
+  return { partyType, partyId: partyId.toLowerCase(), party: { type: partyType, id: partyId.toLowerCase(), displayName } };
+}
+
+function financeId(value) {
+  const trimmed = value.trim();
+  if (!/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/.test(trimmed))
+    throw new Error("INVALID_REQUEST");
+  return trimmed.toLowerCase();
+}
+
+function positiveAmount(value) {
+  const trimmed = value.trim();
+  if (!/^[1-9][0-9]{0,18}$/.test(trimmed)) throw new Error("INVALID_AMOUNT");
+  return trimmed;
+}
+
+purchaseReceiptCreateButton.addEventListener("click", async () => {
+  if (!managementBusiness(purchaseReceiptStatus)) return;
+  const document_ = lastPurchaseDocument;
+  const itemId = document_?.item?.id ?? document_?.item?.itemId;
+  if (!document_ || !itemId) {
+    sectionText(purchaseReceiptStatus, "ابتدا یک سند خرید را از فهرست بخوانید.", "error");
+    return;
+  }
+  const quantity = document_.quantity?.value ?? document_.quantity;
+  const actualWeight = document_.actualWeight?.value ?? document_.actualWeight ?? null;
+  const body = {
+    businessId: currentBusinessId,
+    itemId,
+    purchaseDocument: {
+      documentId: document_.documentId,
+      documentType: document_.documentType,
+      seller: document_.seller ?? null,
+      quantity: String(quantity),
+      actualWeight: actualWeight === null ? null : String(actualWeight),
+    },
+    quantity: String(quantity),
+    reason: "دریافت فیزیکی از سند خرید",
+  };
+  purchaseReceiptCreateButton.disabled = true;
+  sectionText(purchaseReceiptStatus, "در حال ثبت دریافت فیزیکی…");
+  try {
+    const { payload } = await post("/bff/inventory/purchase-receipts/create", body, {
+      "Idempotency-Key": crypto.randomUUID(),
+    });
+    const receipt = payload.result?.receipt;
+    sectionText(purchaseReceiptStatus, receipt
+      ? `دریافت فیزیکی برای سند ${document_.documentReference} ثبت شد؛ موجودی به‌روزرسانی شد و پرداخت یا تعهد مالی ایجاد نشد.`
+      : "دریافت فیزیکی ثبت شد.", "success");
+  } catch (error) {
+    managementError(error, purchaseReceiptStatus);
+  } finally {
+    purchaseReceiptCreateButton.disabled = false;
+  }
+});
+
+document.querySelector("#finance-balance-button").addEventListener("click", async () => {
+  if (!managementBusiness(financeBalanceStatus)) return;
+  try {
+    const { partyType, partyId } = financeParty();
+    const { payload } = await post("/bff/finance/balances/read", {
+      businessId: currentBusinessId, partyType, partyId, currency: financeCurrency.value,
+    });
+    const result = payload.result;
+    financeBalanceValue.textContent = `مانده (${result.currency}): ${result.balance} — ریال دقیق: ${result.balanceIrr}`;
+    sectionText(financeBalanceStatus, result.settled ? "مانده تسویه شده است." : result.payable
+      ? "کسب‌وکار به این طرف‌حساب بدهکار است." : "این طرف‌حساب به کسب‌وکار بدهکار است.", "success");
+  } catch (error) {
+    financeBalanceValue.textContent = "";
+    managementError(error, financeBalanceStatus);
+  }
+});
+
+document.querySelector("#finance-ledger-button").addEventListener("click", async () => {
+  if (!managementBusiness(financeBalanceStatus)) return;
+  financeLedger.replaceChildren();
+  try {
+    const { partyType, partyId } = financeParty();
+    const { payload } = await post("/bff/finance/ledger/list", {
+      businessId: currentBusinessId, partyType, partyId, limit: 100,
+    });
+    const entries = Array.isArray(payload.result) ? payload.result : [];
+    sectionText(financeBalanceStatus, entries.length ? `${entries.length} سطر گردش خوانده شد.` : "گردشی برای این طرف‌حساب نیست.");
+    for (const entry of entries) {
+      const item = document.createElement("li");
+      item.textContent = `${entry.entryKind ?? ""} — ${formatNumber(entry.deltaIrr)} ریال — ${formatMoment(entry.recordedAt ?? entry.createdAt)}`;
+      financeLedger.append(item);
+    }
+  } catch (error) {
+    managementError(error, financeBalanceStatus);
+  }
+});
+
+document.querySelector("#finance-obligation-create-button").addEventListener("click", async () => {
+  if (!managementBusiness(financeObligationStatus)) return;
+  try {
+    const { party } = financeParty();
+    const documentId = financeId(financeDocumentId.value);
+    const amount = positiveAmount(financeObligationAmount.value);
+    const reason = financeObligationReason.value.trim();
+    const { payload } = await post("/bff/finance/obligations/create", {
+      businessId: currentBusinessId,
+      source: { type: "PURCHASE_DOCUMENT", id: documentId },
+      obligationKind: "PURCHASE",
+      party,
+      currency: financeCurrency.value,
+      amount,
+      reason,
+    }, { "Idempotency-Key": crypto.randomUUID() });
+    const obligationId = payload.result?.obligation?.obligationId;
+    if (typeof obligationId === "string") {
+      financeObligationId.value = obligationId;
+      financeAllocationAmount.value = amount;
+    }
+    sectionText(financeObligationStatus, payload.result?.replayed
+      ? "این تعهد قبلاً ثبت شده بود؛ همان تعهد بازیابی شد."
+      : "تعهد خرید ثبت شد؛ اکنون می‌توانید پرداخت را به آن تخصیص دهید.", "success");
+  } catch (error) {
+    managementError(error, financeObligationStatus);
+  }
+});
+
+document.querySelector("#finance-obligations-list-button").addEventListener("click", async () => {
+  if (!managementBusiness(financeObligationStatus)) return;
+  financeObligations.replaceChildren();
+  try {
+    const { partyType, partyId } = financeParty();
+    const { payload } = await post("/bff/finance/obligations/list", {
+      businessId: currentBusinessId, partyType, partyId,
+    });
+    const obligations = Array.isArray(payload.result) ? payload.result : [];
+    sectionText(financeObligationStatus, obligations.length ? `${obligations.length} تعهد خوانده شد.` : "تعهدی برای این طرف‌حساب نیست.");
+    for (const obligation of obligations) {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = `${obligation.obligationKind} — ${obligation.direction} — مانده ${formatNumber(obligation.remainingIrr ?? obligation.amountIrr)} ریال — ${obligation.obligationId}`;
+      button.addEventListener("click", () => {
+        financeObligationId.value = obligation.obligationId;
+        if (obligation.remainingIrr) {
+          const remaining = String(obligation.remainingIrr);
+          financeAllocationAmount.value = financeCurrency.value === "TOMAN" && remaining.endsWith("0")
+            ? remaining.slice(0, -1) : remaining;
+        }
+      });
+      item.append(button);
+      financeObligations.append(item);
+    }
+  } catch (error) {
+    managementError(error, financeObligationStatus);
+  }
+});
+
+document.querySelector("#finance-payment-create-button").addEventListener("click", async () => {
+  if (!managementBusiness(financePaymentStatus)) return;
+  try {
+    const { party } = financeParty();
+    const direction = financePaymentDirection.value;
+    const amount = positiveAmount(financePaymentAmount.value);
+    const obligationId = financeObligationId.value.trim();
+    const allocations = obligationId
+      ? [{ obligationId: financeId(obligationId), amount: positiveAmount(financeAllocationAmount.value || financePaymentAmount.value) }]
+      : [];
+    const body = {
+      businessId: currentBusinessId,
+      source: { type: direction === "OUTGOING" ? "PURCHASE_PAYMENT" : "SALE_RECEIPT", id: crypto.randomUUID() },
+      direction,
+      purchaseDocumentId: direction === "OUTGOING" ? financeId(financeDocumentId.value) : null,
+      party,
+      currency: financeCurrency.value,
+      amount,
+      allocations,
+      receiptReference: financeReceiptReference.value.trim() || null,
+      reason: financePaymentReason.value.trim(),
+    };
+    const { payload } = await post("/bff/finance/payments/create", body, { "Idempotency-Key": crypto.randomUUID() });
+    const payment = payload.result?.payment;
+    if (payment?.paymentId) financePaymentId.value = payment.paymentId;
+    sectionText(financePaymentStatus, payment
+      ? `پرداخت ${payment.paymentId} با وضعیت ${payment.status} ثبت شد؛ پیش از تأیید مدیر در دفتر اثر ندارد.`
+      : "پرداخت ثبت شد.", "success");
+  } catch (error) {
+    managementError(error, financePaymentStatus);
+  }
+});
+
+document.querySelector("#finance-payments-list-button").addEventListener("click", async () => {
+  if (!managementBusiness(financePaymentStatus)) return;
+  financePayments.replaceChildren();
+  try {
+    const { partyType, partyId } = financeParty();
+    const { payload } = await post("/bff/finance/payments/list", {
+      businessId: currentBusinessId, partyType, partyId,
+    });
+    const payments = Array.isArray(payload.result) ? payload.result : [];
+    sectionText(financePaymentStatus, payments.length ? `${payments.length} پرداخت خوانده شد.` : "پرداختی برای این طرف‌حساب نیست.");
+    for (const payment of payments) {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = `${payment.direction} — ${payment.status} — ${formatNumber(payment.amountIrr)} ریال — تخصیص‌شده ${formatNumber(payment.allocatedIrr)} — ${payment.paymentId}`;
+      button.addEventListener("click", () => {
+        financePaymentId.value = payment.paymentId;
+      });
+      item.append(button);
+      financePayments.append(item);
+    }
+  } catch (error) {
+    managementError(error, financePaymentStatus);
+  }
+});
+
+document.querySelector("#finance-payment-confirm-button").addEventListener("click", async () => {
+  if (!managementBusiness(financeDecisionStatus)) return;
+  try {
+    const paymentId = financeId(financePaymentId.value);
+    const reason = financeDecisionReason.value.trim();
+    const body = { businessId: currentBusinessId, paymentId };
+    if (reason) body.reason = reason;
+    const { payload } = await post("/bff/finance/payments/confirm", body, { "Idempotency-Key": crypto.randomUUID() });
+    const payment = payload.result?.payment;
+    sectionText(financeDecisionStatus, payment
+      ? `پرداخت ${payment.paymentId} با وضعیت ${payment.status} تأیید شد و دفتر به‌روزرسانی شد.`
+      : "پرداخت تأیید شد.", "success");
+  } catch (error) {
+    managementError(error, financeDecisionStatus);
+  }
+});
+
+document.querySelector("#finance-payment-reject-button").addEventListener("click", async () => {
+  if (!managementBusiness(financeDecisionStatus)) return;
+  try {
+    const paymentId = financeId(financePaymentId.value);
+    const reason = financeDecisionReason.value.trim();
+    if (reason.length < 1) throw new Error("INVALID_REASON");
+    const { payload } = await post("/bff/finance/payments/reject", {
+      businessId: currentBusinessId, paymentId, reason,
+    }, { "Idempotency-Key": crypto.randomUUID() });
+    const payment = payload.result?.payment;
+    sectionText(financeDecisionStatus, payment
+      ? `پرداخت ${payment.paymentId} با وضعیت ${payment.status} رد شد و هیچ اثر دفتری ثبت نشد.`
+      : "پرداخت رد شد.", "success");
+  } catch (error) {
+    managementError(error, financeDecisionStatus);
+  }
+});
 
 document.querySelector("#load-customers-button").addEventListener("click", () => {
   loadCustomers();
