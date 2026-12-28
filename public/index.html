@@ -66,23 +66,36 @@
       </section>
 
       <section id="registration-panel" class="panel" aria-labelledby="registration-title" hidden>
-        <h2 id="registration-title">ساخت حساب برای پذیرش دعوت</h2>
+        <h2 id="registration-title">ساخت حساب آراز</h2>
         <form id="registration-form" novalidate>
           <label for="registration-display-name">نام نمایشی</label>
-          <input id="registration-display-name" maxlength="120" autocomplete="name" required>
-          <label for="registration-mobile">شماره موبایل</label>
-          <input id="registration-mobile" type="tel" inputmode="tel" autocomplete="tel"
-            dir="ltr" placeholder="+989121234567" required>
+          <input id="registration-display-name" maxlength="100" autocomplete="name" required>
+          <label for="registration-username">نام کاربری (اختیاری)</label>
+          <input id="registration-username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]+"
+            autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr">
+          <label for="registration-mobile">ایمیل یا شماره موبایل</label>
+          <input id="registration-mobile" type="text" maxlength="254" autocomplete="username"
+            autocapitalize="none" spellcheck="false" dir="ltr" required>
           <label for="registration-password">رمز عبور</label>
-          <input id="registration-password" type="password" minlength="12" maxlength="128"
+          <input id="registration-password" type="password" minlength="15" maxlength="128"
             autocomplete="new-password" required>
+          <p class="hint">رمز عبور باید دست‌کم ۱۵ نویسه داشته باشد. کد تأیید را از راه ارتباطی انتخاب‌شده دریافت کنید.</p>
           <button id="registration-submit" class="primary" type="submit">ارسال کد تأیید</button>
         </form>
         <form id="registration-verification-form" novalidate hidden>
-          <label for="registration-code">کد تأیید ارسال‌شده به موبایل</label>
-          <input id="registration-code" inputmode="numeric" autocomplete="one-time-code" required>
+          <label id="registration-code-label" for="registration-code">کد تأیید</label>
+          <input id="registration-code" inputmode="numeric" autocomplete="one-time-code"
+            minlength="6" maxlength="6" pattern="[0-9۰-۹٠-٩]{6}" dir="ltr" required>
+          <div id="registration-setup-password" hidden>
+            <label for="registration-new-password">رمز عبور جدید</label>
+            <input id="registration-new-password" type="password" minlength="15" maxlength="128"
+              autocomplete="new-password" disabled>
+          </div>
           <button id="registration-verify" class="primary" type="submit">تأیید کد و تکمیل ثبت‌نام</button>
         </form>
+        <button id="registration-resend" class="secondary" type="button" hidden>ارسال دوبارهٔ کد</button>
+        <button id="registration-restart" class="secondary" type="button" hidden>شروع دوبارهٔ ثبت‌نام</button>
+        <p id="registration-timing" class="hint" role="status" aria-live="polite"></p>
         <p id="registration-status" class="hint" role="status" aria-live="polite"></p>
       </section>
 

@@ -1,0 +1,90 @@
+name: Araz preview CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: node --check public/app.js
+      - run: python3 -m unittest discover -s deploy -p 'test_*.py' -v
+      - run: node deploy/package.mjs
+      - name: Package preview
+        shell: bash
+        env:
+          RELEASE_ID: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          Path('deploy/output/release.json').write_text(json.dumps({'site': 'araz', 'release': os.environ['RELEASE_ID']}) + '\n')
+          PY
+          tar -czf preview.tar.gz -C deploy/output .
+          sha256sum preview.tar.gz > preview.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: araz-preview
+          path: |
+            preview.tar.gz
+            preview.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PREVIEW_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: araz-preview
+    concurrency:
+      group: araz-preview
+      cancel-in-progress: false
+    env:
+      VPS_HOST: ${{ vars.VPS_HOST }}
+      VPS_PORT: ${{ vars.VPS_PORT }}
+      RELEASE_ID: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v5
+        with:
+          name: araz-preview
+      - name: Configure verified SSH connection
+        shell: bash
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$VPS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          [[ "$VPS_PORT" =~ ^[0-9]{1,5}$ ]] && (( VPS_PORT >= 1 && VPS_PORT <= 65535 ))
+          test -n "$SSH_KEY" && test -n "$KNOWN_HOSTS"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+      - name: Transfer and activate private preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c preview.tar.gz.sha256
+          digest=$(sha256sum preview.tar.gz | cut -d ' ' -f 1)
+          scp -P "$VPS_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
+            preview.tar.gz "araz-deploy@$VPS_HOST:/srv/araz/incoming/$RELEASE_ID.tar.gz"
+          ssh -p "$VPS_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
+            "araz-deploy@$VPS_HOST" "python3 - --site araz '$RELEASE_ID' '$digest'" < deploy/activate.py
+      - name: Remove ephemeral SSH material
+        if: always()
+        run: rm -f ~/.ssh/id_ed25519 ~/.ssh/known_hosts
